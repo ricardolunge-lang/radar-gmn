@@ -181,6 +181,9 @@ export function itensSite(c: Coleta, p: Perfil): Item[] {
   add("medicao", med ? "ok" : "ruim", med ? "Há ferramenta de medição no código." : "Não achei ferramenta de medição no código da página.", "Instalar o Google Analytics 4 e medir os cliques no WhatsApp.");
   const priv = /privacidade|\blgpd\b/.test(T);
   add("privacidade", seVe(priv ? "ok" : "ruim"), priv ? "O site cita a privacidade." : nv("Não achei política de privacidade."), "Publicar a política e ligar no rodapé. O texto deve ser revisado pelo responsável da empresa.");
+  const internas = new Set<string>(), base = new URL(c.inicial.url);
+  $("a[href]").each((_, a) => { try { const u = new URL($(a).attr("href")!, base), cam = simples(decodeURIComponent(u.pathname)).replace(/\/$/, ""); if (u.hostname.replace(/^www\./, "") === base.hostname.replace(/^www\./, "") && cam && cam !== base.pathname.replace(/\/$/, "") && !/\.(pdf|jpe?g|png|webp)$|contato|sobre|quem-somos|privacidade|termos|blog|login|conta|carrinho|cart|faq|duvidas|wp-|obrigado|politica/.test(cam)) internas.add(cam); } catch { /* link quebrado */ } });
+  add("paginas", seVe(internas.size >= 3 ? "ok" : internas.size ? "parcial" : "ruim"), nv(internas.size ? `${internas.size} ${internas.size === 1 ? "página interna que pode ser de serviço" : "páginas internas que podem ser de serviço"}.` : "A página inicial não leva para nenhuma página de serviço."), "Criar uma página para cada serviço principal, com serviço e cidade no título.");
   const h2 = $("h2,h3").length;
   add("secoes", seVe(h2 >= 4 ? "ok" : h2 >= 2 ? "parcial" : "ruim"), nv(`${h2} ${h2 === 1 ? "subtítulo" : "subtítulos"} na página inicial.`), "Usar H2 para cada assunto: serviços, como funciona, onde atende, dúvidas.");
   const sob = /quem somos|sobre nos|nossa historia|sobre a (empresa|clinica|loja)|nossa equipe/.test(T) || /href=["'][^"']*(sobre|quem-somos)/i.test(htmlTudo);

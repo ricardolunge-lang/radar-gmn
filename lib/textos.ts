@@ -28,6 +28,7 @@ export const SITE: Record<string, T> = {
   schema: t("ia", "Dados estruturados da empresa", 10, "Falta a ficha técnica da empresa no site", "É um resumo, escondido no código, que ajuda os buscadores a entender quem é, onde fica e o que faz.", "O site tem a ficha técnica da empresa"),
   conteudo: t("ia", "Serviços bem explicados", 8, "O site explica pouco o que a empresa faz", "Com pouco texto, sobra pouca informação para a IA usar numa resposta.", "O site explica bem os serviços"),
   secoes: t("ia", "Conteúdo dividido em partes", 5, "O conteúdo não está dividido em partes", "Texto corrido é mais difícil de ler, tanto para as pessoas quanto para os buscadores.", "O conteúdo é bem dividido"),
+  paginas: t("site", "Uma página para cada serviço", 7, "Os serviços não têm página própria", "Uma página só para cada serviço ajuda o Google a mostrar a empresa para quem procura exatamente aquilo.", "Os serviços têm página própria"),
   cidade: t("ia", "Cidade no texto", 7, "O site não deixa claro onde a empresa atende", "Quem pede indicação para a IA costuma dizer a cidade.", "O site diz onde atende"),
   sobre: t("ia", "Quem é a empresa", 5, "O site não conta quem é a empresa", "Saber quem está por trás ajuda o cliente e a IA a confiar.", "O site apresenta a empresa"),
   perguntas: t("ia", "Perguntas e respostas", 6, "O site não responde as dúvidas comuns", "As pessoas usam a IA fazendo perguntas. Quem já tem a resposta pronta sai na frente.", "Responde as dúvidas dos clientes"),
@@ -37,6 +38,8 @@ export const SITE: Record<string, T> = {
 
 /** Sugestão em linguagem de cliente e quando fazer. */
 export const SUGESTAO: Record<string, [string, Prazo]> = {
+  dono: ["Assumir o perfil com a conta da empresa e fazer a verificação do Google.", "semana"],
+  paginas: ["Criar uma página para cada serviço principal, com explicação, fotos e botão de contato.", "trimestre"],
   aberto: ["Corrigir a situação da empresa no perfil hoje mesmo.", "semana"],
   "site-perfil": ["Criar uma página simples com serviços, fotos, cidade e botão de WhatsApp, e ligar ao perfil.", "mes"],
   "qtd-avaliacoes": ["Pedir avaliação a cada cliente atendido, mandando o link direto pelo WhatsApp.", "trimestre"],

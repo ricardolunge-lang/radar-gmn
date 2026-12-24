@@ -19,7 +19,11 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/grade.ts → posição em 25 pontos da cidade
 - lib/quadro.ts e app/quadro → quadro privado; a primeira análise guardada vira o "antes"
 
-A aba Meu quadro é privada: senha APP_SENHA (Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
+- lib/leads.ts e app/captacao → funil de captação (privado, no mesmo arquivo do quadro)
+- lib/modelos.ts → textos prontos dos cartões
+- extensao/ → extensão do Chrome. Lê a tela do Maps (leitor.js) e manda pelo link; lib/externo.ts confere os dados. Depois de mexer: aumente a versão no manifest e rode sh extensao/empacotar.sh. Se o Google mudar a página, o ajuste é no leitor.js.
+
+As abas Meu quadro e Captação são privadas: senha APP_SENHA (Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
 A análise é pública, sem senha (decisão do Ricardo). lib/limite.ts segura abuso simples; o teto real é a cota da Places API no Google Cloud.
 A Places API não entrega descrição, serviços, postagens, respostas e outros itens: são marcados à mão e ficam fora da nota até lá.
 

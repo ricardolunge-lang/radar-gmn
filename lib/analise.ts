@@ -17,8 +17,9 @@ export type Candidato = { id: string; nome: string; endereco: string; categoria:
 export type Concorrente = { id: string; nome: string; nota: number | null; avaliacoes: number; proprio: boolean };
 export type Perfil = {
   id: string; nome: string; categoria: string; tipo: string; endereco: string; rua: string; numero: string; cep: string; cidade: string;
-  telefone: string | null; site: string | null; nota: number | null; avaliacoes: number; fotos: number;
+  telefone: string | null; site: string | null; nota: number | null; avaliacoes: number; fotos: number | null;
   temHorario: boolean; aberto: boolean; ultimaAvaliacao: string | null; mapsUrl: string | null; lat: number | null; lng: number | null;
+  semDono?: boolean; // só a extensão sabe
 };
 export type Resultado = {
   demo: boolean; perfil: Perfil; siteAnalisado: string | null; avisoSite: string | null;
@@ -104,9 +105,11 @@ export function itensPerfil(p: Perfil, concorrentes: Concorrente[]): Item[] {
     dias !== null && dias <= 90 ? "Há avaliação recente." : "O Google só entrega 5 avaliações, e nenhuma é dos últimos 3 meses. Pode haver outra: ordene por Mais recentes no perfil.",
     "Criar rotina de pedir avaliação toda semana.", "Faz tempo que ninguém avalia", "Avaliações antigas deixam a dúvida se a empresa continua atendendo bem.", "Recebe avaliações recentes", !(dias !== null && dias <= 90));
 
-  add("fotos", "Fotos", 10, p.fotos >= 10 ? "ok" : p.fotos >= 5 ? "parcial" : "ruim",
-    p.fotos >= 10 ? "10 fotos ou mais." : `${p.fotos} ${p.fotos === 1 ? "foto" : "fotos"}.`, "Subir fotos reais da fachada, equipe, ambiente e trabalhos feitos, e manter fotos novas todo mês.",
-    p.fotos === 0 ? "O perfil não tem fotos" : "O perfil tem poucas fotos", "Sem ver o lugar e o trabalho, a pessoa fica insegura para escolher.", "O perfil tem boa quantidade de fotos");
+  add("fotos", "Fotos", 10, p.fotos === null ? "conferir" : p.fotos >= 10 ? "ok" : p.fotos >= 5 ? "parcial" : "ruim",
+    p.fotos === null ? "Veja se há 10 fotos ou mais, reais e recentes." : p.fotos >= 10 ? "10 fotos ou mais." : `${p.fotos} ${p.fotos === 1 ? "foto" : "fotos"}.`, "Subir fotos reais da fachada, equipe, ambiente e trabalhos feitos, e manter fotos novas todo mês.",
+    p.fotos === 0 ? "O perfil não tem fotos" : "O perfil tem poucas fotos", "Sem ver o lugar e o trabalho, a pessoa fica insegura para escolher.", "O perfil tem boa quantidade de fotos", p.fotos === null);
+  if (p.semDono !== undefined) add("dono", "Perfil com dono confirmado", 12, p.semDono ? "ruim" : "ok", p.semDono ? "O Maps mostra a opção de reivindicar a empresa." : "O Maps não oferece o perfil para reivindicar.", "Reivindicar o perfil com a conta do cliente e passar pela verificação do Google.",
+    "O perfil ainda não tem um dono confirmado", "Sem dono, ninguém corrige as informações nem responde aos clientes.", "O perfil tem dono confirmado");
   add("horario", "Horário de funcionamento", 8, p.temHorario ? "ok" : "ruim", p.temHorario ? "Horário preenchido." : "Sem horário de funcionamento.", "Preencher os horários e também feriados.",
     "O horário não aparece", "A pessoa não sabe se pode ligar ou ir agora, e escolhe quem mostra que está aberto.", "Horário de funcionamento preenchido");
   add("telefone", "Telefone", 8, p.telefone ? "ok" : "ruim", p.telefone ? `Telefone: ${p.telefone}` : "Sem telefone.", "Cadastrar o telefone principal e, se possível, o WhatsApp.",

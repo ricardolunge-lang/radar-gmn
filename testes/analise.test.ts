@@ -6,6 +6,8 @@ import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link
 import { PASSOS } from "../lib/passos";
 import { pontos } from "../lib/grade";
 import { juntar, marcasSalvas, quadroValido } from "../lib/quadro";
+import { completar, lerExterno } from "../lib/externo";
+import { chance, juntarLeads, leadValido } from "../lib/leads";
 import { SITE, SUGESTAO } from "../lib/textos";
 import { converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
@@ -20,7 +22,7 @@ test("robots.txt", () => {
 });
 test("site bom", () => {
   const t = "Clínica de estética em Barra Velha com depoimentos, 10 anos de mercado, garantia e equipe. Perguntas frequentes. ".repeat(30);
-  const l = itensSite(col(`<html><head><title>Clínica de estética em Barra Velha | X</title><meta name="viewport" content="width=device-width"><meta name="description" content="${"a".repeat(130)}"><script type="application/ld+json">{"@graph":[{"@type":"BeautySalon"}]}</script></head><body><meta property="og:image" content="x"><script>gtag('x')</script><h1>Oi</h1><h2>a</h2><h2>b</h2><h2>c</h2><h2>d</h2><p>Quem somos. Segunda a sexta. Política de privacidade</p><img src="a" alt="b"><p>${t}</p><a href="https://wa.me/5547900000000">zap</a><p>(47) 90000-0000 Rua Exemplo, 100</p><a href="https://instagram.com/x">i</a></body></html>`), PERFIL_DEMO);
+  const l = itensSite(col(`<html><head><title>Clínica de estética em Barra Velha | X</title><meta name="viewport" content="width=device-width"><meta name="description" content="${"a".repeat(130)}"><script type="application/ld+json">{"@graph":[{"@type":"BeautySalon"}]}</script></head><body><meta property="og:image" content="x"><script>gtag('x')</script><h1>Oi</h1><h2>a</h2><h2>b</h2><h2>c</h2><h2>d</h2><p>Quem somos. Segunda a sexta. Política de privacidade</p><img src="a" alt="b"><p>${t}</p><a href="https://wa.me/5547900000000">zap</a><p>(47) 90000-0000 Rua Exemplo, 100</p><a href="https://instagram.com/x">i</a><a href="/botox">a</a><a href="/limpeza">b</a><a href="/laser">c</a></body></html>`), PERFIL_DEMO);
   assert.deepEqual(l.filter((i) => i.status !== "ok").map((i) => i.id), []);
   assert.equal(notaArea(l, "site"), 100);
 });
@@ -47,7 +49,7 @@ test("não busca endereço interno", async () => {
 });
 
 test("todo item tem sugestão, e o link do cliente vai e volta igual", async () => {
-  const l = [...itensPerfil({ ...PERFIL_DEMO, aberto: false }, CONCORRENTES_DEMO), ...itensSite(col("<html><body>" + "texto ".repeat(80) + "</body></html>"), PERFIL_DEMO)].map((i) => (i.manual ? { ...i, status: "ruim" as const } : i));
+  const l = [...itensPerfil({ ...PERFIL_DEMO, aberto: false, semDono: true }, CONCORRENTES_DEMO), ...itensSite(col("<html><body>" + "texto ".repeat(80) + "</body></html>"), PERFIL_DEMO)].map((i) => (i.manual ? { ...i, status: "ruim" as const } : i));
   for (const id of [...l.map((i) => i.id), ...Object.keys(SITE)]) assert.ok(SUGESTAO[id] && PASSOS[id]?.length, id);
   const d = montarDados({ demo: true, perfil: PERFIL_DEMO, siteAnalisado: "x", avisoSite: null, itens: l, concorrentes: CONCORRENTES_DEMO, consulta: "x" }, l, { nome: "Braza Labz", contato: "" });
   const cod = await codificar(d), volta = itensDoCliente(await decodificar(cod));
@@ -79,4 +81,23 @@ test("quadro guarda o antes, preserva o trabalho e reconhece o que foi corrigido
   assert.ok(quadroValido({ empresas: [e2] })); assert.ok(!quadroValido({ empresas: [{}] }));
   const cod = await codificar(montarDados({ ...base, perfil: p2 }, l2, m, g, e2.antes)); console.log("tamanho do link", cod.length);
   assert.equal((await decodificar(cod)).antes!.avaliacoes, 18);
+});
+
+const LIDO = { v: 1, perfil: { id: "ChIJRaFT7mwr2ZQRmoVPhO-bZhA", nome: "Agropecuária Icaraí", categoria: "Agricultura e pecuária", endereco: "R. Marino Atanásio Pinheiro, 417 - Jardim Icaraí, Barra Velha - SC, 88390-000", telefone: "(47) 99131-3335", site: "javascript:alert(1)", nota: 4.9, avaliacoes: 117, temHorario: true, aberto: true, lat: -26.63, lng: -48.69, reivindicar: false, reviews: 3, respondidas: 3, recente: true, feriado: false, servicos: null }, concorrentes: [{ id: "a", nome: "Amaral", nota: 4.4, avaliacoes: 136 }, {}, null], consulta: null };
+test("extensão: lê o endereço, descarta lixo e completa os itens", () => {
+  const e = lerExterno(LIDO)!;
+  assert.deepEqual([e.perfil.rua, e.perfil.numero, e.perfil.cidade, e.perfil.cep, e.perfil.site], ["R. Marino Atanásio Pinheiro", "417", "Barra Velha", "88390-000", null]);
+  assert.equal(e.concorrentes.length, 1);
+  const l = completar(itensPerfil(e.perfil, e.concorrentes), e.lido);
+  assert.equal(st(l, "respostas"), "ok"); assert.equal(st(l, "feriados"), "ruim"); assert.equal(st(l, "dono"), "ok"); assert.equal(st(l, "fotos"), "conferir"); assert.equal(st(l, "servicos"), "conferir");
+  assert.equal(lerExterno({ perfil: { id: "<x>", nome: "a" } }), null); assert.equal(lerExterno(null), null);
+  assert.equal(lerExterno({ perfil: { ...LIDO.perfil, endereco: "Av. Paraná, 399 - Sl 7 - Centro, Barra Velha - SC, 88390-000" } })!.perfil.cidade, "Barra Velha");
+});
+test("captação não repete empresa e preserva o trabalho", () => {
+  const n = { id: "x1", nome: "A", nicho: "n", url: "https://www.google.com/maps/x", tel: "", nota: 4, avaliacoes: 3, site: false };
+  let l = juntarLeads([], [n, n], "2026-12-24"); assert.equal(l.length, 1);
+  l = juntarLeads([{ ...l[0], etapa: "conversa", obs: "oi" }], [{ ...n, avaliacoes: 9, tel: "47" }], "2026-12-25");
+  assert.deepEqual([l.length, l[0].etapa, l[0].obs, l[0].avaliacoes, l[0].tel], [1, "conversa", "oi", 9, "47"]);
+  assert.ok(leadValido(l[0])); assert.ok(!leadValido({ ...l[0], url: "javascript:1" })); assert.ok(chance(n).pontos > chance({ ...n, site: true, avaliacoes: 200, nota: 5 }).pontos);
+  assert.ok(quadroValido({ empresas: [], leads: l })); assert.ok(!quadroValido({ empresas: [], leads: [{}] }));
 });

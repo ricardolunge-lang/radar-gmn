@@ -1,3 +1,4 @@
-export const Menu = ({ aba }: { aba: "analise" | "quadro" }) => <header className="nao-imprime topo">
+const ABAS = [["/", "Análise"], ["/captacao", "Captação"], ["/quadro", "Meu quadro"], ["/extensao", "Extensão"]] as const;
+export const Menu = ({ aba }: { aba: (typeof ABAS)[number][0] }) => <header className="nao-imprime topo">
   <div className="logo">Análise <span>Braza</span></div>
-  <nav className="menu"><a href="/" className={aba === "analise" ? "on" : ""}>Análise</a><a href="/quadro" className={aba === "quadro" ? "on" : ""}>Meu quadro</a></nav></header>;
+  <nav className="menu">{ABAS.map(([u, t]) => <a key={u} href={u} className={aba === u ? "on" : ""} aria-current={aba === u ? "page" : undefined}>{t}</a>)}</nav></header>;

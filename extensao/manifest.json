@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Análise Braza",
+  "version": "1.0.0",
+  "description": "Analisa o perfil no Google e o site da empresa aberta no Google Maps.",
+  "icons": { "16": "icone16.png", "48": "icone48.png", "128": "icone128.png" },
+  "action": { "default_popup": "painel.html", "default_title": "Analisar esta empresa" },
+  "permissions": ["activeTab", "scripting", "storage"]
+}

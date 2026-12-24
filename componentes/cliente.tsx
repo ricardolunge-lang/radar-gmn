@@ -26,7 +26,7 @@ export function RelatorioCliente({ d, logo }: { d: DadosCliente; logo?: string }
       {prio.length > 0 && <section><h2>O que resolver primeiro</h2><ol className="prio">{prio.slice(0, 3).map((i) => <li key={i.id}><b>{i.cliente.titulo}</b><p>{i.cliente.causa}</p></li>)}</ol></section>}
       <AntesDepois d={d} />
       <Posicoes d={d} />
-      {linhas.length > 0 && <section><h2>Comparação com outras empresas</h2><p className="apoio">Empresas que o Google mostra na busca "{d.consulta}".</p>
+      {linhas.length > 0 && <section><h2>Comparação com outras empresas</h2><p className="apoio">{d.consulta ? <>Empresas que o Google mostra na busca "{d.consulta}".</> : "Empresas que o Google mostra junto com esta."}</p>
         <Tabela nome={d.nome} nota={d.nota} avaliacoes={d.avaliacoes} linhas={linhas} /></section>}
       {LISTA.map((a) => {
         const n = notaArea(itens, a), ruins = prio.filter((i) => i.area === a), bons = itens.filter((i) => i.area === a && i.status === "ok" && i.bom);

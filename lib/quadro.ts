@@ -1,14 +1,15 @@
 import { prioridades, type Area, type Item, type Status } from "./analise";
 import type { DadosCliente } from "./link";
+import { leadValido, type Lead } from "./leads";
 import { PASSOS } from "./passos";
 export const COLUNAS = { fazer: "A fazer", fazendo: "Fazendo", cliente: "Esperando cliente", feito: "Feito" } as const;
 export type Coluna = keyof typeof COLUNAS;
 export type Cartao = { id: string; titulo: string; area: Area | "meu"; coluna: Coluna; passos: { t: string; ok: boolean }[]; nota: string };
-export type Empresa = { id: string; nome: string; cidade: string; site: string | null; antes: DadosCliente; agora: DadosCliente; cartoes: Cartao[] };
-export type Quadro = { empresas: Empresa[] };
+export type Empresa = { id: string; nome: string; cidade: string; site: string | null; antes: DadosCliente; agora: DadosCliente; cartoes: Cartao[]; tel?: string; endereco?: string };
+export type Quadro = { empresas: Empresa[]; leads?: Lead[] };
 
 /** Guarda a análise no quadro. A primeira vira o "antes"; as seguintes atualizam o "agora" sem mexer no que já foi trabalhado. */
-export function juntar(e: Empresa | undefined, id: string, site: string | null, foto: DadosCliente, itens: Item[]): Empresa {
+export function juntar(e: Empresa | undefined, id: string, site: string | null, foto: DadosCliente, itens: Item[], contato: { tel?: string; endereco?: string } = {}): Empresa {
   const { antes: _fora, ...f } = foto, agora = f as DadosCliente;
   if (e && !agora.grade && e.agora.grade) agora.grade = e.agora.grade;
   const cartoes = e ? e.cartoes.map((c) => ({ ...c })) : [];
@@ -20,7 +21,7 @@ export function juntar(e: Empresa | undefined, id: string, site: string | null, 
   }
   // a primeira grade medida também vale como ponto de partida
   const antes = e ? (e.antes.grade || !agora.grade ? e.antes : { ...e.antes, grade: agora.grade }) : agora;
-  return { id, nome: foto.nome, cidade: foto.cidade, site: site ?? e?.site ?? null, antes, agora, cartoes };
+  return { id, nome: foto.nome, cidade: foto.cidade, site: site ?? e?.site ?? null, antes, agora, cartoes, tel: contato.tel || e?.tel, endereco: contato.endereco || e?.endereco };
 }
 /** Marcações à mão para começar uma nova análise: o que foi feito no quadro conta como certo. */
 export function marcasSalvas(e: Empresa): Map<string, Status> {
@@ -30,5 +31,5 @@ export function marcasSalvas(e: Empresa): Map<string, Status> {
 }
 export function quadroValido(q: unknown): q is Quadro {
   const x = q as Quadro;
-  return !!x && Array.isArray(x.empresas) && x.empresas.length <= 300 && x.empresas.every((e) => typeof e?.id === "string" && typeof e.nome === "string" && !!e.antes?.st && !!e.agora?.st && Array.isArray(e.cartoes) && e.cartoes.every((c) => typeof c?.id === "string" && typeof c.titulo === "string" && c.coluna in COLUNAS && Array.isArray(c.passos)));
+  return !!x && (x.leads === undefined || (Array.isArray(x.leads) && x.leads.length <= 3000 && x.leads.every(leadValido))) && Array.isArray(x.empresas) && x.empresas.length <= 300 && x.empresas.every((e) => typeof e?.id === "string" && typeof e.nome === "string" && !!e.antes?.st && !!e.agora?.st && Array.isArray(e.cartoes) && e.cartoes.every((c) => typeof c?.id === "string" && typeof c.titulo === "string" && c.coluna in COLUNAS && Array.isArray(c.passos)));
 }

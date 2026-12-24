@@ -19,7 +19,7 @@ export function RelatorioTrabalho({ res, itens, marcar, grade }: { grade?: React
       {LISTA.map((a) => { const l = itens.filter((i) => i.area === a); return l.length > 0 && <section key={a}><h2>{AREAS[a].nome}</h2>
         {l.map((i) => <div className="item" key={i.id}><span className={`selo ${i.status}`}>{ROTULO[i.status]}</span><div><b>{i.titulo}</b><p>{visto(i)}</p>{(i.status === "ruim" || i.status === "parcial") && <p className="fazer">{i.acao}</p>}</div></div>)}</section>; })}
       {outros.length > 0 && <section><h2>Concorrentes</h2>
-        <p className="apoio">Busca: "{res.consulta}". {pos >= 0 ? `Esta empresa veio em ${pos + 1}º.` : `Esta empresa não veio entre as ${res.concorrentes.length} primeiras.`} A posição é aproximada e muda conforme o lugar de quem busca.</p>
+        <p className="apoio">{res.consulta ? <>Busca: "{res.consulta}". {pos >= 0 ? `Esta empresa veio em ${pos + 1}º.` : `Esta empresa não veio entre as ${res.concorrentes.length} primeiras.`} A posição é aproximada e muda conforme o lugar de quem busca.</> : "Empresas que o Google mostra junto com esta, em Lugares também pesquisados."}</p>
         <Tabela nome={p.nome} nota={p.nota} avaliacoes={p.avaliacoes} linhas={outros.map((c) => [c.nome, c.nota, c.avaliacoes])} /></section>}
       <footer><p>Dados do perfil: Google Maps, em {new Date().toLocaleDateString("pt-BR")}. A nota é um critério próprio desta análise.</p></footer>
     </article>

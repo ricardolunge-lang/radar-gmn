@@ -4,7 +4,7 @@ import { gradeValida, type Grade } from "./grade";
 import { SITE } from "./textos";
 
 export type DadosCliente = {
-  v: 1; data: string; nome: string; categoria: string; cidade: string; nota: number | null; avaliacoes: number; fotos: number; temSite: boolean;
+  v: 1; data: string; nome: string; categoria: string; cidade: string; nota: number | null; avaliacoes: number; fotos: number | null; temSite: boolean;
   situacao: "lido" | "sem" | "erro"; consulta: string | null; conc: [string, number | null, number][]; st: Record<string, Status>; quem: string; contato: string;
   grade?: Grade; antes?: DadosCliente;
 };
@@ -22,7 +22,7 @@ export function montarDados(r: Resultado, itens: Item[], m: { nome: string; cont
 }
 /** Refaz os itens a partir dos dados do link, com os textos atuais. */
 export function itensDoCliente(d: DadosCliente): Item[] {
-  const p: Perfil = { id: "", nome: d.nome, categoria: d.categoria, tipo: "x", endereco: "", rua: "", numero: "", cep: "", cidade: d.cidade, telefone: null, site: d.temSite ? "https://x.invalid" : null, nota: d.nota, avaliacoes: d.avaliacoes, fotos: d.fotos, temHorario: true, aberto: d.st.aberto === undefined, ultimaAvaliacao: null, mapsUrl: null, lat: null, lng: null };
+  const p: Perfil = { id: "", nome: d.nome, categoria: d.categoria, tipo: "x", endereco: "", rua: "", numero: "", cep: "", cidade: d.cidade, telefone: null, site: d.temSite ? "https://x.invalid" : null, nota: d.nota, avaliacoes: d.avaliacoes, fotos: d.fotos, temHorario: true, aberto: d.st.aberto === undefined, ultimaAvaliacao: null, mapsUrl: null, lat: null, lng: null, semDono: d.st.dono === undefined ? undefined : d.st.dono === "ruim" };
   const conc: Concorrente[] = d.conc.map(([nome, nota, avaliacoes], i) => ({ id: String(i), nome, nota, avaliacoes, proprio: false }));
   const perfil = itensPerfil(p, conc).filter((i) => d.st[i.id]).map((i) => ({ ...i, status: d.st[i.id] }));
   // "site no perfil" apontando para rede social tem texto próprio
@@ -43,9 +43,13 @@ function valido(d: DadosCliente): boolean {
   return d?.v === 1 && [d.nome, d.categoria, d.cidade, d.data, d.quem, d.contato].every((x) => typeof x === "string") && Array.isArray(d.conc) && typeof d.avaliacoes === "number" && !!d.st
     && Object.values(d.st).every((x) => ["ok", "parcial", "ruim", "conferir"].includes(x)) && (d.grade === undefined || gradeValida(d.grade));
 }
+/** Abre um pacote de dados vindo num link (relatório do cliente ou extensão). */
+export async function abrirPacote(s: string): Promise<unknown> {
+  if (s.length > 40000) throw new Error("link grande demais");
+  return JSON.parse(new TextDecoder().decode(await passar(paraBytes(s), new DecompressionStream("deflate-raw"))));
+}
 export async function decodificar(s: string): Promise<DadosCliente> {
-  if (s.length > 20000) throw new Error("link grande demais");
-  const d = JSON.parse(new TextDecoder().decode(await passar(paraBytes(s), new DecompressionStream("deflate-raw")))) as DadosCliente;
+  const d = (await abrirPacote(s)) as DadosCliente;
   if (!valido(d) || (d.antes && !valido(d.antes))) throw new Error("link inválido");
   return d;
 }

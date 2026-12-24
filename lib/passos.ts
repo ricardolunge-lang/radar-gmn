@@ -1,5 +1,7 @@
 /** Passo a passo de cada item, para o quadro do Ricardo. "Editar perfil" é o painel que aparece ao pesquisar a empresa no Google com a conta que gerencia o perfil. */
 export const PASSOS: Record<string, string[]> = {
+  dono: ["Confirmar com o cliente se alguém já criou o perfil antes", "Abrir a empresa no Maps com a conta Google do cliente", "Clicar em Reivindicar esta empresa", "Fazer a verificação que o Google pedir, como vídeo ou telefone", "Depois de aprovado, pedir acesso de administrador para a sua conta"],
+  paginas: ["Listar os 3 a 5 serviços mais importantes", "Criar uma página para cada um, com serviço e cidade no título", "Explicar, mostrar fotos e responder dúvidas em cada página", "Ligar todas no menu e na página inicial"],
   aberto: ["Confirmar com o cliente se a empresa está funcionando", "Editar perfil > Horário > marcar como aberta", "Conferir depois de 1 dia se o aviso sumiu no Maps"],
   "site-perfil": ["Perguntar ao cliente se já existe site", "Se não existe, propor uma página simples com serviços, fotos, cidade e WhatsApp", "Editar perfil > Contato > Site e colar o endereço", "Abrir pelo celular e conferir se carrega"],
   "qtd-avaliacoes": ["No painel do perfil, abrir Ler avaliações > Receber mais avaliações e copiar o link", "Escrever com o cliente uma mensagem curta de pedido", "Separar os últimos 20 clientes atendidos e pedir a avaliação, sem oferecer brinde ou desconto", "Deixar um QR code com o link no balcão", "Combinar quem pede a avaliação todo dia e anotar o total da semana"],

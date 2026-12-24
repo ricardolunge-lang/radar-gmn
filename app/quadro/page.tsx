@@ -19,6 +19,7 @@ export default function Quadro() {
   const [sel, setSel] = useState("");
   const [aberto, setAberto] = useState<string | null>(null);
   const [senha, setSenha] = useState("");
+  const [ver, setVer] = useState(false);
   const [msg, setMsg] = useState("");
   const [salvo, setSalvo] = useState<"" | "salvando" | "salvo">("");
   const [nova, setNova] = useState("");
@@ -60,7 +61,7 @@ export default function Quadro() {
     try { await api("/api/entrar", { senha }); setSenha(""); if (pendente.current) { setEstado("pronto"); enviar(); } else await carregar(); } catch (x) { setMsg((x as Error).message); }
   }
   if (estado !== "pronto") return <main className="wrap analise"><Menu aba="quadro" />{estado === "carregando" ? <p className="aviso">Abrindo o quadro…</p> :
-    <form className="entrar" onSubmit={entrar}><h1>Meu quadro</h1><p>Esta parte é só sua. A senha é pedida uma vez em cada aparelho.</p><label htmlFor="senha">Senha</label><input id="senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required autoFocus /><button>Entrar</button>{msg && <p className="aviso erro" role="alert">{msg}</p>}</form>}</main>;
+    <form className="entrar" onSubmit={entrar}><h1>Meu quadro</h1><p>Esta parte é só sua. A senha é pedida uma vez em cada aparelho.</p><label htmlFor="senha">Senha</label><input id="senha" type={ver ? "text" : "password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required autoFocus /><label className="ver"><input type="checkbox" checked={ver} onChange={() => setVer(!ver)} /> Mostrar a senha</label><button>Entrar</button>{msg && <p className="aviso erro" role="alert">{msg}</p>}</form>}</main>;
 
   const a = emp && itensDoCliente(emp.antes), g = emp && itensDoCliente(emp.agora), feitos = emp?.cartoes.filter((c) => c.coluna === "feito").length ?? 0;
   return <main className="wrap quadro"><Menu aba="quadro" />

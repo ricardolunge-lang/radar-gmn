@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
 import { barrado, itensSite, validarUrl, type Coleta } from "../lib/site";
+import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link";
+import { SITE, SUGESTAO } from "../lib/textos";
 import { converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
 const col = (html: string, robots: string | null = null): Coleta => ({ inicial: { url: "https://x.com.br/", html, ms: 300 }, extras: [], robots, sitemap: true });
@@ -15,7 +17,7 @@ test("robots.txt", () => {
 });
 test("site bom", () => {
   const t = "Clínica de estética em Barra Velha com depoimentos, 10 anos de mercado, garantia e equipe. Perguntas frequentes. ".repeat(30);
-  const l = itensSite(col(`<html><head><title>Clínica de estética em Barra Velha | X</title><meta name="viewport" content="width=device-width"><meta name="description" content="${"a".repeat(130)}"><script type="application/ld+json">{"@graph":[{"@type":"BeautySalon"}]}</script></head><body><h1>Oi</h1><p>${t}</p><a href="https://wa.me/5547900000000">zap</a><p>(47) 90000-0000 Rua Exemplo, 100</p><a href="https://instagram.com/x">i</a></body></html>`), PERFIL_DEMO);
+  const l = itensSite(col(`<html><head><title>Clínica de estética em Barra Velha | X</title><meta name="viewport" content="width=device-width"><meta name="description" content="${"a".repeat(130)}"><script type="application/ld+json">{"@graph":[{"@type":"BeautySalon"}]}</script></head><body><meta property="og:image" content="x"><script>gtag('x')</script><h1>Oi</h1><h2>a</h2><h2>b</h2><h2>c</h2><h2>d</h2><p>Quem somos. Segunda a sexta. Política de privacidade</p><img src="a" alt="b"><p>${t}</p><a href="https://wa.me/5547900000000">zap</a><p>(47) 90000-0000 Rua Exemplo, 100</p><a href="https://instagram.com/x">i</a></body></html>`), PERFIL_DEMO);
   assert.deepEqual(l.filter((i) => i.status !== "ok").map((i) => i.id), []);
   assert.equal(notaArea(l, "site"), 100);
 });
@@ -39,4 +41,15 @@ test("converte resposta do Google", () => {
 });
 test("não busca endereço interno", async () => {
   for (const u of ["http://127.0.0.1/", "http://169.254.169.254/", "http://[::1]/", "http://10.0.0.1/", "file:///etc/passwd", "http://[::ffff:7f00:1]/"]) await assert.rejects(validarUrl(new URL(u)), u);
+});
+
+test("todo item tem sugestão, e o link do cliente vai e volta igual", async () => {
+  const l = [...itensPerfil({ ...PERFIL_DEMO, aberto: false }, CONCORRENTES_DEMO), ...itensSite(col("<html><body>" + "texto ".repeat(80) + "</body></html>"), PERFIL_DEMO)].map((i) => (i.manual ? { ...i, status: "ruim" as const } : i));
+  for (const id of [...l.map((i) => i.id), ...Object.keys(SITE)]) assert.ok(SUGESTAO[id], id);
+  const d = montarDados({ demo: true, perfil: PERFIL_DEMO, siteAnalisado: "x", avisoSite: null, itens: l, concorrentes: CONCORRENTES_DEMO, consulta: "x" }, l, { nome: "Braza Labz", contato: "" });
+  const cod = await codificar(d), volta = itensDoCliente(await decodificar(cod));
+  console.log("tamanho do link", cod.length);
+  assert.equal(notaGeral(volta), notaGeral(l));
+  assert.deepEqual(prioridades(volta).map((i) => i.cliente.titulo).sort(), prioridades(l).map((i) => i.cliente.titulo).sort());
+  await assert.rejects(decodificar("abc"));
 });

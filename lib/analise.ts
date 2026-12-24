@@ -92,6 +92,13 @@ export function itensPerfil(p: Perfil, concorrentes: Concorrente[]): Item[] {
     p.nota === null ? "Ainda não tem nota." : `Nota ${num(p.nota)}.`, "Responder as avaliações ruins com calma e aumentar o volume de avaliações de clientes satisfeitos.",
     p.nota === null ? "A empresa ainda não tem nota" : `A nota está em ${num(p.nota)}`, "A nota aparece ao lado do nome e pesa na decisão antes mesmo do clique.", p.nota === null ? "" : `Nota ${num(p.nota)} no Google`);
 
+  const comNota = outros.filter((c) => c.nota !== null && c.avaliacoes >= 5).map((c) => c.nota!);
+  if (p.nota !== null && comNota.length >= 3) {
+    const media = Math.round((10 * comNota.reduce((a, b) => a + b, 0)) / comNota.length) / 10, dif = Math.round((p.nota - media) * 10) / 10;
+    add("nota-concorrentes", "Nota comparada aos concorrentes", 6, dif >= 0 ? "ok" : dif >= -0.3 ? "parcial" : "ruim", `Nota ${num(p.nota)}; média de ${num(media)} em ${comNota.length} concorrentes.`,
+      "Aumentar o volume de avaliações de clientes satisfeitos e tratar as críticas que se repetem.", `A nota está abaixo da média dos concorrentes, que é ${num(media)}`, "Na lista do Google, as notas aparecem uma embaixo da outra e a comparação é imediata.", "A nota acompanha ou supera a média dos concorrentes");
+  }
+
   const dias = p.ultimaAvaliacao ? Math.floor((Date.now() - new Date(p.ultimaAvaliacao).getTime()) / 864e5) : null;
   if (p.avaliacoes > 0) add("avaliacao-recente", "Avaliação nos últimos 3 meses", 6, dias !== null && dias <= 90 ? "ok" : "conferir",
     dias !== null && dias <= 90 ? "Há avaliação recente." : "O Google só entrega 5 avaliações, e nenhuma é dos últimos 3 meses. Pode haver outra: ordene por Mais recentes no perfil.",
@@ -120,5 +127,8 @@ export function itensPerfil(p: Perfil, concorrentes: Concorrente[]): Item[] {
   man("postagens", "Postagem nos últimos 30 dias", 6, "Olhe a parte Atualizações, no fim do perfil.", "Publicar uma vez por semana, com foto real e botão de contato.", "O perfil está parado, sem postagens recentes", "Um perfil parado passa a impressão de empresa parada.", "Faz postagens com frequência");
   man("respostas", "Respostas às avaliações", 6, "Olhe se o dono responde as avaliações mais recentes.", "Responder todas, boas e ruins, em até 2 dias.", "As avaliações ficam sem resposta", "Quem lê percebe se a empresa dá atenção ao cliente.", "Responde os clientes");
   man("capa", "Logo e capa", 4, "Olhe se há logo e uma foto de capa boa.", "Subir a logo e uma capa bonita da fachada ou do trabalho.", "Falta logo ou uma boa foto de capa", "É a primeira imagem que a pessoa vê.", "Logo e capa bem escolhidas");
+  man("secundarias", "Categorias secundárias", 4, "No perfil do cliente, veja em Editar perfil. De fora, use uma extensão que mostre as categorias.", "Adicionar as categorias dos outros serviços reais da empresa.", "Faltam categorias para os outros serviços", "A empresa deixa de aparecer em buscas por serviços que ela também faz.", "Outros serviços também têm categoria");
+  man("redes-perfil", "Redes sociais no perfil", 3, "Olhe se aparecem os ícones das redes, em Perfis.", "Adicionar os links das redes em Editar perfil > Contato.", "As redes sociais não estão ligadas ao perfil", "O cliente não encontra com facilidade o trabalho mostrado no Instagram.", "Redes sociais ligadas ao perfil");
+  man("feriados", "Horário de feriados", 3, "Olhe se os próximos feriados têm horário informado.", "Preencher em Horário especial.", "O horário dos feriados não foi informado", "Perto de feriados, o cliente fica sem saber se a empresa vai abrir.", "Horário de feriados informado");
   return out;
 }

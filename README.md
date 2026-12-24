@@ -21,6 +21,9 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 
 - lib/leads.ts e app/captacao → funil de captação (privado, no mesmo arquivo do quadro)
 - lib/modelos.ts → textos prontos dos cartões
+- lib/precos.ts → sugestão de preço por porte e cidade; lib/proposta.ts e app/proposta → proposta (o documento abre em /proposta/ver)
+- lib/demanda.ts e app/demanda → buscas do nicho, com o arquivo do Planejador de palavras-chave
+- lib/cliques.ts, app/w/[cod] e app/resultados → links de WhatsApp que contam cliques
 - extensao/ → extensão do Chrome. Lê a tela do Maps (leitor.js) e manda pelo link; lib/externo.ts confere os dados. Depois de mexer: aumente a versão no manifest e rode sh extensao/empacotar.sh. Se o Google mudar a página, o ajuste é no leitor.js.
 
 As abas Meu quadro e Captação são privadas: senha APP_SENHA (Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
@@ -29,3 +32,5 @@ A Places API não entrega descrição, serviços, postagens, respostas e outros 
 
 ## Produção
 https://radar-gmn.vercel.app (variável GOOGLE_PLACES_API_KEY no Vercel)
+
+Limite do Blob no plano grátis: 2.000 gravações por mês, e passar disso trava o espaço por 30 dias. Por isso os cliques param em 600 por mês (TETO) e o quadro espera 2,5 s antes de salvar.

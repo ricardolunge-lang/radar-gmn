@@ -6,6 +6,10 @@ import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link
 import { PASSOS } from "../lib/passos";
 import { pontos } from "../lib/grade";
 import { juntar, marcasSalvas, quadroValido } from "../lib/quadro";
+import { contar, mesAntes, resumoMes, robo, vazia } from "../lib/cliques";
+import { gerarTermos, lerPlanilha, NICHOS } from "../lib/demanda";
+import { porteDe, sugerir } from "../lib/precos";
+import { propostaValida, simular } from "../lib/proposta";
 import { completar, lerExterno } from "../lib/externo";
 import { chance, juntarLeads, leadValido } from "../lib/leads";
 import { SITE, SUGESTAO } from "../lib/textos";
@@ -100,4 +104,23 @@ test("captação não repete empresa e preserva o trabalho", () => {
   assert.deepEqual([l.length, l[0].etapa, l[0].obs, l[0].avaliacoes, l[0].tel], [1, "conversa", "oi", 9, "47"]);
   assert.ok(leadValido(l[0])); assert.ok(!leadValido({ ...l[0], url: "javascript:1" })); assert.ok(chance(n).pontos > chance({ ...n, site: true, avaliacoes: 200, nota: 5 }).pontos);
   assert.ok(quadroValido({ empresas: [], leads: l })); assert.ok(!quadroValido({ empresas: [], leads: [{}] }));
+});
+test("lê o arquivo do Planejador em português e inglês, e números colados", () => {
+  assert.deepEqual(lerPlanilha('Estatísticas\n24 de dez\nPalavra-chave\tMoeda\tMédia de pesquisas mensais\tConcorrência\ndentista barra velha\tBRL\t1.900\tBaixa\nimplante\tBRL\t"100 – 1 mil"\tAlta\nnada\tBRL\t\t'), [["dentista barra velha", 1900], ["implante", 100]]);
+  assert.deepEqual(lerPlanilha('Keyword,Currency,Avg. monthly searches\n"a, b",BRL,"2,400"\nc,BRL,50'), [["a, b", 2400], ["c", 50]]);
+  assert.deepEqual(lerPlanilha("dentista barra velha 390\ncanal: 1,5 mil"), [["canal", 1500], ["dentista barra velha", 390]]);
+  assert.ok(gerarTermos(NICHOS.Dentista, "Penha").length >= 80);
+});
+test("preço: dentista mais que barbearia, cidade menor mais baixo, termina em 47 ou 97", () => {
+  const a = sugerir(porteDe("Dentista"), "Barra Velha", false), b = sugerir(porteDe("Barbearia"), "Barra Velha", false), c = sugerir("medio", "Balneário Barra do Sul", false);
+  assert.deepEqual([a.mensal, b.mensal, c.mensal], [697, 397, 447]); assert.ok(sugerir("medio", "Penha", true).mensal > 800);
+  for (const x of [a, b, c]) for (const v of Object.values(x)) assert.match(String(v), /[49]7$/);
+});
+test("proposta: conta da simulação e validação", () => {
+  assert.deepEqual(simular({ buscas: 1000, chamam: 3, compram: 30, ticket: 200 }), { contatos: 30, clientes: 9, valor: 1800 }); assert.equal(simular({ buscas: 0, chamam: 3, compram: 30, ticket: 1 }), null); assert.ok(!propostaValida({ v: 1 }));
+});
+test("cliques: conta, para no teto e soma por mês e origem", () => {
+  let c = { ...vazia(), links: [{ cod: "abcdefg", empresa: "A", origem: "Site", tel: "55", msg: "", criado: "" }] };
+  c = contar(contar(c, "abcdefg", "2026-12-24")!, "abcdefg", "2026-12-24")!; assert.deepEqual(resumoMes(c, "A", "2026-12"), { total: 2, porDia: { "2026-12-24": 2 }, porOrigem: { Site: 2 } });
+  assert.equal(contar(c, "xxxxxxx", "2026-12-24"), null); assert.equal(contar({ ...c, mes: { "2026-12": 600 } }, "abcdefg", "2026-12-24"), null); assert.ok(robo("WhatsApp/2.2") && !robo("Mozilla/5.0 (iPhone)")); assert.equal(mesAntes("2027-01"), "2026-12");
 });

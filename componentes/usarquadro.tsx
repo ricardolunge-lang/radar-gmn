@@ -28,7 +28,7 @@ export function usarQuadro() {
     if (pendente.current && !relogio.current) { if (tentar) agendar(6000); else if (versao.current !== undefined) agendar(50); }
   }
   function agendar(ms: number) { clearTimeout(relogio.current); relogio.current = setTimeout(() => { relogio.current = undefined; enviar(); }, ms); }
-  function mudar(q: Quadro) { setQuadro(q); pendente.current = q; setSalvo("salvando"); agendar(600); }
+  function mudar(q: Quadro) { setQuadro(q); pendente.current = q; setSalvo("salvando"); agendar(2500); } // espera a pessoa parar de mexer: as gravações têm limite mensal
   async function entrar(senha: string) {
     setMsg("");
     try { await api("/api/entrar", { senha }); if (pendente.current) { setEstado("pronto"); agendar(50); } else await carregar(); } catch (x) { setMsg((x as Error).message); }

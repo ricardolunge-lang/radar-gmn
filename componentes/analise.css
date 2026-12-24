@@ -118,3 +118,26 @@
 .evolucao { margin-bottom: 16px; }
 @media (max-width: 640px) { .grades { grid-template-columns: 1fr; } .mapa { gap: 8px; padding: 14px; } .menu a { padding: 10px; } }
 .folha .sub { font-size: 16px; margin: 20px 0 0; }
+.tit { font-size: 24px; letter-spacing: -.01em; margin: 0; }
+.painel textarea { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
+.painel input[type="date"], .painel input[type="month"] { color-scheme: dark; height: 46px; }
+.grupo { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 0; min-width: 0; display: grid; gap: 12px; justify-items: stretch; } .grupo legend { font-weight: 700; padding: 0 8px; } .grupo > button { justify-self: start; }
+.marca { display: flex; align-items: center; gap: 10px; margin: 0; min-height: 44px; font-size: 15px; color: var(--text); text-transform: none; letter-spacing: 0; cursor: pointer; } .marca input { width: 20px; height: 20px; accent-color: var(--blue); }
+.sug { margin: 0; line-height: 1.6; flex: 1 1 300px; }
+.etapas { margin: 0; padding-left: 22px; line-height: 1.6; } .etapas li { padding: 6px 0 6px 6px; }
+.painel details summary { cursor: pointer; padding: 10px 0; font-weight: 600; } .painel details button { margin-top: 10px; }
+.guardadas { display: flex; flex-wrap: wrap; gap: 10px; } .guardadas button { background: var(--panel); border: 1px solid var(--line); color: var(--text); display: grid; gap: 2px; text-align: left; } .guardadas button[aria-pressed="true"] { border-color: var(--lilac); } .guardadas small { color: var(--muted); font-weight: 400; }
+.links { list-style: none; margin: 0; padding: 0; } .links li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .links li > div { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; } .links small { display: block; color: var(--muted); }
+.folha .leve { background: #eef0ff; color: #1724d6; margin-top: 14px; }
+.fatos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px 28px; margin: 0 0 24px; } .fatos div { display: flex; flex-direction: column-reverse; justify-content: flex-end; break-inside: avoid; } .fatos dd { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: #2433ff; } .fatos dt { color: #454b70; font-size: 14px; line-height: 1.4; }
+.barrasv { margin-bottom: 20px; break-inside: avoid; } .barrasv h3 { font-size: 16px; margin: 0 0 8px; } .barrasv > div { display: grid; grid-template-columns: minmax(0, 190px) 1fr 52px 66px; gap: 12px; align-items: center; padding: 5px 0; font-size: 14px; } .barrasv span { overflow-wrap: anywhere; line-height: 1.3; }
+.barrasv i { height: 14px; display: block; } .barrasv em { display: block; height: 100%; background: #b9bedb; border-radius: 0 4px 4px 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .barrasv .eu em, .barrasv:not(:has(.eu)) em { background: #2433ff; } .barrasv .eu span, .barrasv .eu b { color: #2433ff; font-weight: 700; } .barrasv b { text-align: right; font-variant-numeric: tabular-nums; } .barrasv small { color: #555b80; }
+.lista { margin: 0; padding-left: 20px; } .lista li { margin-bottom: 7px; }
+.valor { display: flex; flex-wrap: wrap; gap: 16px 48px; margin-bottom: 14px; } .valor span { display: block; color: #555b80; font-size: 14px; } .valor strong { font-size: 40px; letter-spacing: -.03em; color: #2433ff; line-height: 1.15; } .obs { white-space: pre-line; }
+.folha .conta td:last-child { font-weight: 700; }
+.dias { display: flex; gap: 3px; height: 150px; margin-bottom: 8px; } .dias span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; } .dias i { background: #2433ff; border-radius: 3px 3px 0 0; display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .dias small { height: 20px; font-size: 11px; color: #555b80; text-align: center; border-top: 1px solid #b9bedb; padding-top: 3px; }
+@media (max-width: 760px) { .menu { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .menu a { white-space: nowrap; } }
+@media (max-width: 640px) { .barrasv > div { grid-template-columns: 1fr 48px 62px; gap: 4px 10px; } .barrasv i { grid-column: 1 / -1; grid-row: 2; height: 10px; } }
+@media print { .fatos dd { font-size: 24pt; } .valor strong { font-size: 26pt; } }
+.barrasv > p { display: block; }
+@media print { .grade + .legenda, .nota-ad { break-before: avoid; } }

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Candidato, Item, Resultado, Status } from "@/lib/analise";
 import { api, ErroApi, lerQuadro, salvarQuadro, type Guardado } from "@/lib/api";
+import { total, type Demanda } from "@/lib/demanda";
 import type { Grade } from "@/lib/grade";
 import { abrirPacote, codificar, montarDados } from "@/lib/link";
 import { juntarLeads, linkZap } from "@/lib/leads";
@@ -33,6 +34,8 @@ export default function Analise() {
   const [salva, setSalva] = useState<Empresa | null>(null); // a mesma empresa no quadro, se houver
   const [levado, setLevado] = useState("");
   const externo = useRef<{ perfil: { id: string } } | null>(null); // dados vindos da extensão
+  const [demandas, setDemandas] = useState<Demanda[]>([]);
+  const [dem, setDem] = useState("");
   const [captado, setCaptado] = useState("");
   const topo = useRef<HTMLDivElement>(null);
 
@@ -57,7 +60,7 @@ export default function Analise() {
     setErro(""); setAviso(""); setFase("analisando");
     try {
       // sem estar liberado no quadro, a análise segue igual, só sem histórico
-      const doQuadro = lerQuadro().then((g) => g.quadro.empresas.find((e) => e.id === id) ?? null).catch(() => null);
+      const doQuadro = lerQuadro().then((g) => { setDemandas(g.quadro.demandas ?? []); return g.quadro.empresas.find((e) => e.id === id) ?? null; }).catch(() => null);
       const emp = await doQuadro;
       const r = await api<Resultado>("/api/analisar", { id, externo: externo.current?.perfil.id === id ? externo.current : undefined, site: siteManual ?? (emp?.site || undefined) });
       // mantém o que já foi marcado à mão quando é a mesma empresa
@@ -76,9 +79,9 @@ export default function Analise() {
   }
   const dados = useMemo(() => {
     if (!res) return null;
-    const d = montarDados(res, itens, marca, grade);
-    return salva && salva.antes.data !== d.data ? montarDados(res, itens, marca, grade ?? salva.agora.grade, salva.antes) : d;
-  }, [res, itens, marca, grade, salva]);
+    const escolhida = demandas.find((x) => x.id === dem), d = montarDados(res, itens, marca, grade, null, escolhida);
+    return salva && salva.antes.data !== d.data ? montarDados(res, itens, marca, grade ?? salva.agora.grade, salva.antes, escolhida) : d;
+  }, [res, itens, marca, grade, salva, demandas, dem]);
   async function medir(e: React.FormEvent) {
     e.preventDefault(); setMedindo(true); setErro("");
     try { setGrade(await api<Grade>("/api/posicao", { id: res!.perfil.id, termo, lat: res!.perfil.lat, lng: res!.perfil.lng, espaco })); }
@@ -162,6 +165,7 @@ export default function Analise() {
               <button type="button" onClick={whats}>Enviar pelo WhatsApp</button>
               <button type="button" className="btn ghost" onClick={copiar}>Copiar link</button>
               <button type="button" className="btn ghost" onClick={abrir}>Abrir relatório</button>
+              <a className="btn ghost" target="_blank" href={`/proposta?id=${encodeURIComponent(res.perfil.id)}`}>Fazer proposta</a>
             </div>
             <p className="dica" aria-live="polite">{aviso || "O WhatsApp abre com a mensagem pronta. Você confere e envia."}</p></>}
           <form className="linha" onSubmit={(e) => { e.preventDefault(); analisar(res.perfil.id, site); }}>
@@ -173,6 +177,7 @@ export default function Analise() {
           {modo === "cliente" && <div className="linha">
             <div className="cresce"><label htmlFor="n">Quem apresenta</label><input id="n" value={marca.nome} onChange={(e) => salvarMarca({ ...marca, nome: e.target.value })} /></div>
             <div className="cresce"><label htmlFor="c">Seu contato</label><input id="c" value={marca.contato} onChange={(e) => salvarMarca({ ...marca, contato: e.target.value })} placeholder="WhatsApp ou Instagram" /></div>
+            {demandas.length > 0 && <div className="cresce"><label htmlFor="dm">Buscas do nicho no relatório</label><select id="dm" value={dem} onChange={(e) => setDem(e.target.value)}><option value="">Não mostrar</option>{demandas.map((x) => <option key={x.id} value={x.id}>{x.nicho}, {x.cidade} ({total(x).toLocaleString("pt-BR")} por mês)</option>)}</select></div>}
             <label className="btn ghost arquivo">{marca.logo ? "Trocar logo" : "Pôr logo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => logo(e.target.files?.[0])} /></label>
           </div>}
         </section>

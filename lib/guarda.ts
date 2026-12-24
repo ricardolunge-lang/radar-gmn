@@ -23,8 +23,13 @@ export async function gravarArq(arq: string, dado: unknown, versao: string | nul
   try { return (await put(arq, s, { access: "private", contentType: "application/json", addRandomSuffix: false, cacheControlMaxAge: 60, ...(versao ? { ifMatch: versao, allowOverwrite: true } : {}) })).etag; }
   catch (e) { if (e instanceof BlobPreconditionFailedError) throw new Conflito(); throw e; }
 }
+// Mudanças no mesmo servidor entram em fila; entre servidores diferentes, quem protege é a versão do arquivo.
+let fila: Promise<unknown> = Promise.resolve();
+export function alterar<T>(arq: string, padrao: T, muda: (d: T) => T | null): Promise<T> {
+  const vez = fila.then(() => alterarAgora(arq, padrao, muda)); fila = vez.catch(() => {}); return vez;
+}
 /** Lê, muda e grava, tentando de novo se outra gravação passou na frente. A mudança devolve null para não gravar. */
-export async function alterar<T>(arq: string, padrao: T, muda: (d: T) => T | null): Promise<T> {
+async function alterarAgora<T>(arq: string, padrao: T, muda: (d: T) => T | null): Promise<T> {
   for (let i = 0; ; i++) {
     const { dado, versao } = await lerArq(arq, padrao), novo = muda(dado);
     if (novo === null) return dado;

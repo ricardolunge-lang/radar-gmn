@@ -141,3 +141,4 @@
 @media print { .fatos dd { font-size: 24pt; } .valor strong { font-size: 26pt; } }
 .barrasv > p { display: block; }
 @media print { .grade + .legenda, .nota-ad { break-before: avoid; } }
+@media print { .folha p { orphans: 3; widows: 3; } .nota-ad { break-inside: avoid; } }

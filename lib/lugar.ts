@@ -3,7 +3,7 @@ const API = "https://places.googleapis.com/v1/";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function google(caminho: string, chave: string, campos: string, corpo?: unknown): Promise<any> {
   const r = await fetch(API + caminho, { method: corpo ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json", "X-Goog-Api-Key": chave, "X-Goog-FieldMask": campos }, body: corpo ? JSON.stringify(corpo) : undefined });
-  if (!r.ok) { console.error("Places", r.status, (await r.text()).slice(0, 500)); throw new Error(r.status === 429 ? "O limite de buscas do Google foi atingido. Tente mais tarde." : `O Google recusou a busca (código ${r.status}).`); }
+  if (!r.ok) { console.error("Places", r.status, (await r.text()).slice(0, 500)); throw new Error(r.status === 429 ? "O limite de buscas do Google foi atingido. Tente mais tarde." : r.status === 403 ? "O Google recusou a chave. Confira se a conta de faturamento está ativa no Google Cloud." : `O Google recusou a busca (código ${r.status}).`); }
   return r.json();
 }
 const HOST_GOOGLE = /^(maps\.app\.goo\.gl|goo\.gl|g\.co|share\.google|g\.page|(www\.|maps\.)?google\.com(\.br)?)$/;

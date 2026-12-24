@@ -3,7 +3,7 @@ import { Capa, LISTA } from "./capa";
 const ROTULO: Record<Status, string> = { ok: "Certo", parcial: "Melhorar", ruim: "Corrigir", conferir: "Conferir" };
 const visto = (i: Item) => (i.manual && i.status !== "conferir" ? "Conferido à mão no perfil." : i.achado);
 
-export function RelatorioTrabalho({ res, itens, marcar }: { res: Resultado; itens: Item[]; marcar: (id: string, s: Status) => void }) {
+export function RelatorioTrabalho({ res, itens, marcar, grade }: { grade?: React.ReactNode; res: Resultado; itens: Item[]; marcar: (id: string, s: Status) => void }) {
   const p = res.perfil, prio = prioridades(itens), manuais = itens.filter((i) => i.manual);
   const outros = res.concorrentes.filter((c) => !c.proprio).slice(0, 5), pos = res.concorrentes.findIndex((c) => c.proprio);
   return (
@@ -14,6 +14,7 @@ export function RelatorioTrabalho({ res, itens, marcar }: { res: Resultado; iten
         {manuais.map((i) => <div className="manual" key={i.id}><div><b>{i.titulo}</b><small>{i.achado}</small></div>
           <div className="simnao" role="group" aria-label={i.titulo}><button type="button" aria-pressed={i.status === "ok"} onClick={() => marcar(i.id, "ok")}>Tem</button><button type="button" aria-pressed={i.status === "ruim"} onClick={() => marcar(i.id, "ruim")}>Não tem</button></div></div>)}
       </section>}
+      {grade}
       <section><h2>Por onde começar</h2>{prio.length ? <ol className="prio">{prio.slice(0, 5).map((i) => <li key={i.id}><b>{i.titulo}</b><p>{visto(i)}</p><p className="fazer">{i.acao}</p></li>)}</ol> : <p>Nada a corrigir nos itens vistos.</p>}</section>
       {LISTA.map((a) => { const l = itens.filter((i) => i.area === a); return l.length > 0 && <section key={a}><h2>{AREAS[a].nome}</h2>
         {l.map((i) => <div className="item" key={i.id}><span className={`selo ${i.status}`}>{ROTULO[i.status]}</span><div><b>{i.titulo}</b><p>{visto(i)}</p>{(i.status === "ruim" || i.status === "parcial") && <p className="fazer">{i.acao}</p>}</div></div>)}</section>; })}

@@ -47,11 +47,11 @@ export function converterPerfil(p: any): Perfil {
     id: p.id, nome: p.displayName?.text ?? "Sem nome", categoria: p.primaryTypeDisplayName?.text ?? "", tipo: p.primaryType ?? "", endereco: p.formattedAddress ?? "",
     rua: comp("route"), numero: comp("street_number"), cep: comp("postal_code"), cidade: comp("administrative_area_level_2") || comp("locality"),
     telefone: p.nationalPhoneNumber ?? p.internationalPhoneNumber ?? null, site: p.websiteUri ?? null, nota: p.rating ?? null, avaliacoes: p.userRatingCount ?? 0,
-    fotos: p.photos?.length ?? 0, temHorario: Boolean(p.regularOpeningHours), aberto: !p.businessStatus || p.businessStatus === "OPERATIONAL", ultimaAvaliacao: datas.at(-1) ?? null, mapsUrl: p.googleMapsUri ?? null,
+    fotos: p.photos?.length ?? 0, temHorario: Boolean(p.regularOpeningHours), aberto: !p.businessStatus || p.businessStatus === "OPERATIONAL", ultimaAvaliacao: datas.at(-1) ?? null, mapsUrl: p.googleMapsUri ?? null, lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null,
   };
 }
 export async function detalhes(id: string, chave: string): Promise<Perfil> {
-  const campos = "id,displayName,formattedAddress,addressComponents,nationalPhoneNumber,internationalPhoneNumber,websiteUri,rating,userRatingCount,photos,regularOpeningHours,businessStatus,primaryType,primaryTypeDisplayName,googleMapsUri,reviews";
+  const campos = "id,displayName,formattedAddress,addressComponents,location,nationalPhoneNumber,internationalPhoneNumber,websiteUri,rating,userRatingCount,photos,regularOpeningHours,businessStatus,primaryType,primaryTypeDisplayName,googleMapsUri,reviews";
   return converterPerfil(await google(`places/${encodeURIComponent(id)}?languageCode=pt-BR&regionCode=BR`, chave, campos));
 }
 export async function concorrentes(p: Perfil, chave: string): Promise<{ consulta: string | null; lista: Concorrente[] }> {
@@ -61,5 +61,12 @@ export async function concorrentes(p: Perfil, chave: string): Promise<{ consulta
   const l: Concorrente[] = (d.places ?? []).filter((x: any) => !x.businessStatus || x.businessStatus === "OPERATIONAL").map((x: any) => ({ id: x.id, nome: x.displayName?.text ?? "", nota: x.rating ?? null, avaliacoes: x.userRatingCount ?? 0, proprio: x.id === p.id }));
   return { consulta, lista: l };
 }
-export const PERFIL_DEMO: Perfil = { id: "demo", nome: "Clínica Exemplo (demonstração)", categoria: "Clínica de estética", tipo: "beauty_salon", endereco: "Rua Exemplo, 100, Barra Velha, SC", rua: "Rua Exemplo", numero: "100", cep: "88390-000", cidade: "Barra Velha", telefone: "(47) 90000-0000", site: null, nota: 4.3, avaliacoes: 18, fotos: 6, temHorario: true, aberto: true, ultimaAvaliacao: null, mapsUrl: null };
+export const PERFIL_DEMO: Perfil = { id: "demo", nome: "Clínica Exemplo (demonstração)", categoria: "Clínica de estética", tipo: "beauty_salon", endereco: "Rua Exemplo, 100, Barra Velha, SC", rua: "Rua Exemplo", numero: "100", cep: "88390-000", cidade: "Barra Velha", telefone: "(47) 90000-0000", site: null, nota: 4.3, avaliacoes: 18, fotos: 6, temHorario: true, aberto: true, ultimaAvaliacao: null, mapsUrl: null, lat: -26.637, lng: -48.684 };
 export const CONCORRENTES_DEMO: Concorrente[] = [["Exemplo A", 4.9, 142], ["Exemplo B", 4.8, 87], ["Exemplo C", 4.7, 61], ["Exemplo D", 5, 33]].map(([n, r, a], i) => ({ id: `d${i}`, nome: `${n} (demonstração)`, nota: r as number, avaliacoes: a as number, proprio: false }));
+
+/** Colocação da empresa para quem pesquisa perto de um ponto. Pede só o id, que não tem custo na Places API. 0 = fora dos 20 primeiros. */
+export async function posicaoEm(id: string, termo: string, p: { lat: number; lng: number }, km: number, chave: string): Promise<number> {
+  const d = await google("places:searchText", chave, "places.id", { textQuery: termo, languageCode: "pt-BR", regionCode: "BR", pageSize: 20, locationBias: { circle: { center: { latitude: p.lat, longitude: p.lng }, radius: km * 500 } } });
+  return (d.places ?? []).findIndex((x: any) => x.id === id) + 1;
+}
+export const posicaoDemo = (i: number) => [0, 18, 14, 16, 0, 15, 8, 5, 9, 17, 11, 4, 2, 6, 13, 14, 7, 3, 8, 19, 0, 16, 12, 15, 0][i];

@@ -1,6 +1,7 @@
 import { AREAS, notaArea, notaGeral, prioridades, type Area } from "@/lib/analise";
 import { itensDoCliente, type DadosCliente } from "@/lib/link";
 import { PRAZOS, SUGESTAO, type Prazo } from "@/lib/textos";
+import { AntesDepois, Posicoes } from "./antesdepois";
 import { Capa, LISTA } from "./capa";
 import { Tabela } from "./trabalho";
 
@@ -23,6 +24,8 @@ export function RelatorioCliente({ d, logo }: { d: DadosCliente; logo?: string }
       <section><h2>{faixa(geral)}</h2>
         <p>Dos {q("ok") + q("parcial") + q("ruim")} itens analisados, {q("ok")} {q("ok") === 1 ? "está certo" : "estão certos"}, {q("parcial")} {q("parcial") === 1 ? "pode" : "podem"} melhorar e {q("ruim")} {q("ruim") === 1 ? "precisa" : "precisam"} de correção.{menor && menor[1] < 80 && ` A parte com menor nota é ${AREAS[menor[0]].nome.toLowerCase().replace("google", "Google").replace("por ia", "por IA")}, com ${menor[1]} de 100.`}</p></section>
       {prio.length > 0 && <section><h2>O que resolver primeiro</h2><ol className="prio">{prio.slice(0, 3).map((i) => <li key={i.id}><b>{i.cliente.titulo}</b><p>{i.cliente.causa}</p></li>)}</ol></section>}
+      <AntesDepois d={d} />
+      <Posicoes d={d} />
       {linhas.length > 0 && <section><h2>Comparação com outras empresas</h2><p className="apoio">Empresas que o Google mostra na busca "{d.consulta}".</p>
         <Tabela nome={d.nome} nota={d.nota} avaliacoes={d.avaliacoes} linhas={linhas} /></section>}
       {LISTA.map((a) => {

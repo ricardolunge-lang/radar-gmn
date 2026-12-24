@@ -1,20 +1,19 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Candidato, Item, Resultado, Status } from "@/lib/analise";
+import { api, ErroApi, lerQuadro, salvarQuadro, type Guardado } from "@/lib/api";
+import type { Grade } from "@/lib/grade";
 import { codificar, montarDados } from "@/lib/link";
+import { juntar, marcasSalvas, type Empresa } from "@/lib/quadro";
+import { dataBr } from "@/componentes/antesdepois";
+import { GradeVista, Legenda } from "@/componentes/grade";
+import { Menu } from "@/componentes/menu";
 import { RelatorioCliente } from "@/componentes/cliente";
 import { RelatorioTrabalho } from "@/componentes/trabalho";
 import "@/componentes/analise.css";
 
 type Marca = { nome: string; contato: string; logo: string };
 const PADRAO: Marca = { nome: "Braza Labz", contato: "", logo: "" };
-async function post<T>(url: string, corpo: unknown): Promise<T> {
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-  const j = await r.json().catch(() => ({ erro: "O servidor não respondeu direito. Tente de novo." }));
-  if (!r.ok) throw new Error(j.erro || "Algo deu errado. Tente de novo.");
-  return j;
-}
-
 export default function Analise() {
   const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<Candidato[] | null>(null);
@@ -26,6 +25,12 @@ export default function Analise() {
   const [aviso, setAviso] = useState("");
   const [site, setSite] = useState("");
   const [marca, setMarca] = useState<Marca>(PADRAO);
+  const [grade, setGrade] = useState<Grade | null>(null);
+  const [termo, setTermo] = useState("");
+  const [espaco, setEspaco] = useState(1);
+  const [medindo, setMedindo] = useState(false);
+  const [salva, setSalva] = useState<Empresa | null>(null); // a mesma empresa no quadro, se houver
+  const [levado, setLevado] = useState("");
   const topo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,18 +44,22 @@ export default function Analise() {
   async function procurar(e: React.FormEvent) {
     e.preventDefault(); setErro(""); setFase("buscando"); setRes(null); setLista(null);
     try {
-      const r = await post<{ empresas: Candidato[] }>("/api/empresas", { busca });
+      const r = await api<{ empresas: Candidato[] }>("/api/empresas", { busca });
       if (r.empresas.length === 1) await analisar(r.empresas[0].id); else setLista(r.empresas);
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
   async function analisar(id: string, siteManual?: string) {
     setErro(""); setAviso(""); setFase("analisando");
     try {
-      const r = await post<Resultado>("/api/analisar", { id, site: siteManual });
+      // sem estar liberado no quadro, a análise segue igual, só sem histórico
+      const doQuadro = lerQuadro().then((g) => g.quadro.empresas.find((e) => e.id === id) ?? null).catch(() => null);
+      const emp = await doQuadro;
+      const r = await api<Resultado>("/api/analisar", { id, site: siteManual ?? (emp?.site || undefined) });
       // mantém o que já foi marcado à mão quando é a mesma empresa
-      const antes = res?.perfil.id === r.perfil.id ? new Map(itens.filter((i) => i.manual).map((i) => [i.id, i.status])) : new Map<string, Status>();
+      const antes = res?.perfil.id === r.perfil.id ? new Map(itens.filter((i) => i.manual).map((i) => [i.id, i.status])) : emp ? marcasSalvas(emp) : new Map<string, Status>();
       setItens(r.itens.map((i) => (i.manual && antes.has(i.id) ? { ...i, status: antes.get(i.id)! } : i)));
-      setRes(r); setLista(null); setSite("");
+      if (res?.perfil.id !== r.perfil.id) { setGrade(null); const g = emp?.agora.grade; setTermo(g?.termo ?? r.perfil.categoria.toLowerCase()); setEspaco(g?.espaco ?? 1); }
+      setSalva(emp); setLevado(""); setRes(r); setLista(null); setSite("");
       setTimeout(() => topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
@@ -60,7 +69,27 @@ export default function Analise() {
     if (f.size > 1e6) return setErro("A logo precisa ter até 1 MB.");
     const r = new FileReader(); r.onload = () => salvarMarca({ ...marca, logo: String(r.result) }); r.readAsDataURL(f);
   }
-  const dados = useMemo(() => (res ? montarDados(res, itens, marca) : null), [res, itens, marca]);
+  const dados = useMemo(() => {
+    if (!res) return null;
+    const d = montarDados(res, itens, marca, grade);
+    return salva && salva.antes.data !== d.data ? montarDados(res, itens, marca, grade ?? salva.agora.grade, salva.antes) : d;
+  }, [res, itens, marca, grade, salva]);
+  async function medir(e: React.FormEvent) {
+    e.preventDefault(); setMedindo(true); setErro("");
+    try { setGrade(await api<Grade>("/api/posicao", { id: res!.perfil.id, termo, lat: res!.perfil.lat, lng: res!.perfil.lng, espaco })); }
+    catch (x) { setErro((x as Error).message); } finally { setMedindo(false); }
+  }
+  async function levar() {
+    setLevado("Salvando…");
+    try {
+      for (let t = 0; ; t++) {
+        const g: Guardado = await lerQuadro(), id = res!.perfil.id, velha = g.quadro.empresas.find((x) => x.id === id);
+        const foto = montarDados(res!, itens, marca, grade), nova = juntar(velha, id, res!.siteAnalisado, foto, itens);
+        try { await salvarQuadro({ versao: g.versao, quadro: { empresas: velha ? g.quadro.empresas.map((x) => (x.id === id ? nova : x)) : [...g.quadro.empresas, nova] } }); setSalva(nova); setLevado("ok"); return; }
+        catch (x) { if (!(x instanceof ErroApi && x.status === 409) || t > 1) throw x; }
+      }
+    } catch (x) { setLevado(x instanceof ErroApi && x.status === 401 ? "senha" : (x as Error).message); }
+  }
   const faltaConferir = itens.filter((i) => i.manual && i.status === "conferir").length;
   async function link() { return `${location.origin}/relatorio#${await codificar(dados!)}`; }
   async function copiar() {
@@ -84,9 +113,7 @@ export default function Analise() {
 
   return (
     <main className="wrap analise">
-      <header className="nao-imprime">
-        <div className="logo">Análise <span>Braza</span></div>
-      </header>
+      <Menu aba="analise" />
       <form className="busca nao-imprime" onSubmit={procurar}>
         <div><label htmlFor="b">Empresa e cidade, ou link do Google</label>
           <input id="b" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="ex: Padaria Central Barra Velha" required /></div>
@@ -111,6 +138,13 @@ export default function Analise() {
             </div>
             <button type="button" onClick={pdf}>Salvar em PDF</button>
           </div>
+          {res.perfil.lat !== null && <form className="linha" onSubmit={medir}>
+            <div className="cresce"><label htmlFor="t">Posição na cidade: o que o cliente pesquisa</label><input id="t" value={termo} maxLength={100} onChange={(e) => setTermo(e.target.value)} placeholder="ex: clínica de estética" required /></div>
+            <div className="curto"><label htmlFor="e">Um ponto a cada</label><select id="e" value={espaco} onChange={(e) => setEspaco(Number(e.target.value))}><option value={0.5}>500 metros</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={3}>3 km</option></select></div>
+            <button className="btn ghost" disabled={medindo}>{medindo ? "Medindo 25 pontos…" : "Ver posições"}</button>
+          </form>}
+          {modo === "trabalho" && <div className="linha envio"><button type="button" onClick={levar} disabled={levado === "Salvando…"}>{salva ? "Atualizar no meu quadro" : "Levar para o meu quadro"}</button>
+            <p className="dica" aria-live="polite">{levado === "ok" ? <>Pronto. <a href={`/quadro?id=${encodeURIComponent(res.perfil.id)}`}>Abrir o quadro</a></> : levado === "senha" ? <><a href="/quadro" target="_blank">Entre no quadro</a> uma vez neste aparelho e tente de novo.</> : levado || (salva ? `No quadro desde ${dataBr(salva.antes.data)}.` : "Cada problema vira um cartão com o passo a passo.")}</p></div>}
           {modo === "cliente" && <>
             {faltaConferir > 0 && <p className="aviso">Antes de enviar: {faltaConferir === 1 ? "falta 1 item" : `faltam ${faltaConferir} itens`} para conferir no perfil. Marque em Para trabalhar. Sem isso, eles ficam de fora do relatório.</p>}
             <div className="linha envio">
@@ -131,7 +165,7 @@ export default function Analise() {
             <label className="btn ghost arquivo">{marca.logo ? "Trocar logo" : "Pôr logo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => logo(e.target.files?.[0])} /></label>
           </div>}
         </section>
-        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} marcar={marcar} />}
+        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} marcar={marcar} grade={grade && <section><h2>Posição em pontos da cidade</h2><p className="apoio">Busca: "{grade.termo}". Medição aproximada.</p><GradeVista g={grade} /><Legenda /></section>} />}
       </div>}
     </main>
   );

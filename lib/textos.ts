@@ -85,3 +85,14 @@ export const SUGESTAO: Record<string, [string, Prazo]> = {
   redes: ["Colocar no site os links das redes sociais.", "semana"],
   sitemap: ["Criar o mapa do site e enviar para o Google.", "mes"],
 };
+
+/** Como fica depois do plano, quando a frase de "certo" do item não serve. */
+export const DEPOIS: Record<string, string> = {
+  aberto: "O Google mostra a empresa como aberta",
+  "site-perfil": "O perfil leva para um site próprio",
+  "qtd-avaliacoes": "Avaliações novas toda semana",
+  nota: "Críticas respondidas e mais clientes satisfeitos avaliando",
+  "nota-concorrentes": "Nota mais perto da média dos concorrentes",
+  categoria: "Categoria que descreve bem o serviço principal",
+  "fora-do-ar": "Site no ar e funcionando",
+};

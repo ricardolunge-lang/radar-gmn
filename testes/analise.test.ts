@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
 import { barrado, itensSite, validarUrl, type Coleta } from "../lib/site";
 import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link";
+import { PASSOS } from "../lib/passos";
+import { pontos } from "../lib/grade";
+import { juntar, marcasSalvas, quadroValido } from "../lib/quadro";
 import { SITE, SUGESTAO } from "../lib/textos";
 import { converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
@@ -45,11 +48,35 @@ test("não busca endereço interno", async () => {
 
 test("todo item tem sugestão, e o link do cliente vai e volta igual", async () => {
   const l = [...itensPerfil({ ...PERFIL_DEMO, aberto: false }, CONCORRENTES_DEMO), ...itensSite(col("<html><body>" + "texto ".repeat(80) + "</body></html>"), PERFIL_DEMO)].map((i) => (i.manual ? { ...i, status: "ruim" as const } : i));
-  for (const id of [...l.map((i) => i.id), ...Object.keys(SITE)]) assert.ok(SUGESTAO[id], id);
+  for (const id of [...l.map((i) => i.id), ...Object.keys(SITE)]) assert.ok(SUGESTAO[id] && PASSOS[id]?.length, id);
   const d = montarDados({ demo: true, perfil: PERFIL_DEMO, siteAnalisado: "x", avisoSite: null, itens: l, concorrentes: CONCORRENTES_DEMO, consulta: "x" }, l, { nome: "Braza Labz", contato: "" });
   const cod = await codificar(d), volta = itensDoCliente(await decodificar(cod));
   console.log("tamanho do link", cod.length);
   assert.equal(notaGeral(volta), notaGeral(l));
   assert.deepEqual(prioridades(volta).map((i) => i.cliente.titulo).sort(), prioridades(l).map((i) => i.cliente.titulo).sort());
   await assert.rejects(decodificar("abc"));
+});
+
+test("grade: 25 pontos, norte em cima, empresa no meio", () => {
+  const p = pontos(-26.6, -48.7, 1);
+  assert.equal(p.length, 25); assert.ok(Math.abs(p[12].lat + 26.6) < 1e-9 && Math.abs(p[12].lng + 48.7) < 1e-9);
+  assert.ok(p[0].lat > p[24].lat && p[0].lng < p[4].lng);
+  assert.ok(Math.abs((p[11].lat - p[6].lat) * 110.574 + 1) < 0.01);
+});
+test("quadro guarda o antes, preserva o trabalho e reconhece o que foi corrigido", async () => {
+  const base = { demo: true, perfil: PERFIL_DEMO, siteAnalisado: null, avisoSite: null, itens: [], concorrentes: CONCORRENTES_DEMO, consulta: "x" }, m = { nome: "B", contato: "" };
+  const g = { termo: "x", espaco: 1, pos: Array(25).fill(5), data: "2026-01-01" };
+  const l1 = itensPerfil(PERFIL_DEMO, CONCORRENTES_DEMO).map((i) => (i.id === "descricao" ? { ...i, status: "ruim" as const } : i));
+  const f1 = { ...montarDados(base, l1, m), data: "2026-01-01" };
+  let e = juntar(undefined, "demo", null, f1, l1);
+  assert.ok(e.cartoes.length > 3 && e.cartoes.every((c) => c.coluna === "fazer" && c.passos.length));
+  e = { ...e, cartoes: e.cartoes.map((c) => (c.id === "descricao" ? { ...c, coluna: "feito" as const } : c.id === "nota" ? { ...c, nota: "ligar", coluna: "fazendo" as const } : c)) };
+  assert.equal(marcasSalvas(e).get("descricao"), "ok");
+  const p2 = { ...PERFIL_DEMO, fotos: 10, avaliacoes: 90, site: "https://x.com.br" }, l2 = itensPerfil(p2, CONCORRENTES_DEMO);
+  const e2 = juntar(e, "demo", null, montarDados({ ...base, perfil: p2 }, l2, m, g), l2);
+  assert.equal(e2.antes.avaliacoes, 18); assert.equal(e2.agora.avaliacoes, 90); assert.equal(e2.antes.grade, g);
+  assert.equal(e2.cartoes.find((c) => c.id === "fotos")!.coluna, "feito"); assert.equal(e2.cartoes.find((c) => c.id === "nota")!.nota, "ligar"); assert.equal(e2.cartoes.length, e.cartoes.length);
+  assert.ok(quadroValido({ empresas: [e2] })); assert.ok(!quadroValido({ empresas: [{}] }));
+  const cod = await codificar(montarDados({ ...base, perfil: p2 }, l2, m, g, e2.antes)); console.log("tamanho do link", cod.length);
+  assert.equal((await decodificar(cod)).antes!.avaliacoes, 18);
 });

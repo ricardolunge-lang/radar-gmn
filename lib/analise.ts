@@ -18,7 +18,7 @@ export type Concorrente = { id: string; nome: string; nota: number | null; avali
 export type Perfil = {
   id: string; nome: string; categoria: string; tipo: string; endereco: string; rua: string; numero: string; cep: string; cidade: string;
   telefone: string | null; site: string | null; nota: number | null; avaliacoes: number; fotos: number;
-  temHorario: boolean; aberto: boolean; ultimaAvaliacao: string | null; mapsUrl: string | null;
+  temHorario: boolean; aberto: boolean; ultimaAvaliacao: string | null; mapsUrl: string | null; lat: number | null; lng: number | null;
 };
 export type Resultado = {
   demo: boolean; perfil: Perfil; siteAnalisado: string | null; avisoSite: string | null;

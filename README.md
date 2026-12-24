@@ -15,7 +15,12 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/lugar.ts → dados da empresa e concorrentes no Google
 - lib/link.ts → link do cliente (os dados vão no próprio link, nada fica guardado)
 
-O app é público, sem senha (decisão do Ricardo). lib/limite.ts segura abuso simples; o teto real é a cota da Places API no Google Cloud.
+- lib/passos.ts → passo a passo dos cartões do quadro
+- lib/grade.ts → posição em 25 pontos da cidade
+- lib/quadro.ts e app/quadro → quadro privado; a primeira análise guardada vira o "antes"
+
+A aba Meu quadro é privada: senha APP_SENHA (Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
+A análise é pública, sem senha (decisão do Ricardo). lib/limite.ts segura abuso simples; o teto real é a cota da Places API no Google Cloud.
 A Places API não entrega descrição, serviços, postagens, respostas e outros itens: são marcados à mão e ficam fora da nota até lá.
 
 ## Produção

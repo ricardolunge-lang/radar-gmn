@@ -68,7 +68,7 @@ export default function Analise() {
     <main className="wrap analise">
       <header className="nao-imprime">
         <div className="logo">Análise <span>Braza</span></div>
-        <nav className="menu"><a href="/">Radar</a><a href="/analise" className="on">Análise</a></nav>
+        <nav className="menu"><a href="/" className="on">Análise</a><a href="/radar">Achar empresas</a></nav>
       </header>
       <form className="busca nao-imprime" onSubmit={procurar}>
         <div><label htmlFor="b">Empresa e cidade, ou link do Google</label>

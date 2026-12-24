@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { semSenha } from "@/lib/acesso";
+import { limite } from "@/lib/limite";
 import { ehRede, itensPerfil, type Resultado } from "@/lib/analise";
 import { concorrentes, CONCORRENTES_DEMO, detalhes, PERFIL_DEMO } from "@/lib/lugar";
 import { coletar, ErroSite, itemForaDoAr, itensSite, normalizarSite } from "@/lib/site";
 
 export const maxDuration = 60;
 export async function POST(req: Request) {
-  const trava = semSenha(); if (trava) return trava;
+  const trava = limite(req); if (trava) return trava;
   const { id, site } = (await req.json().catch(() => ({}))) as { id?: string; site?: string };
   if (typeof id !== "string" || !/^[\w-]{3,300}$/.test(id)) return NextResponse.json({ erro: "Escolha uma empresa." }, { status: 400 });
   const chave = process.env.GOOGLE_PLACES_API_KEY;

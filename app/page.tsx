@@ -63,7 +63,7 @@ export default function Home() {
     <main className="wrap">
       <header>
         <div className="logo">Radar <span>GMN</span></div>
-        <div className="tag">Quanto pior o perfil no Google, melhor o prospect.</div>
+        <div className="tag">Quanto pior o perfil no Google, melhor o prospect. <a href="/analise">Analisar uma empresa</a></div>
       </header>
 
       <form onSubmit={buscar}>
@@ -129,6 +129,7 @@ export default function Home() {
                         if (t) (e.currentTarget as HTMLAnchorElement).href = `https://wa.me/${a.whatsapp}?text=${encodeURIComponent(t)}`;
                       }}>WhatsApp</a>
                   )}
+                  {!demo && <a className="btn sm" href={`/analise?id=${encodeURIComponent(a.id)}`}>Analisar</a>}
                   {a.mapsUrl && <a className="btn ghost sm" href={a.mapsUrl} target="_blank" rel="noreferrer">Ver no Maps</a>}
                 </div>
               </article>

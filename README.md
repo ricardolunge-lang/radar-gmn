@@ -15,5 +15,13 @@ Sem a chave, o app roda em modo demonstração com dados fictícios.
 - lib/google.ts → busca na Places API (New), até 60 empresas por busca
 - app/page.tsx  → tela
 
+## Análise de uma empresa (/analise)
+Nota de 0 a 100 para perfil, site e busca por IA, com relatório de trabalho e relatório do cliente (PDF pelo navegador).
+- lib/analise.ts → regras do perfil, pesos e textos
+- lib/site.ts    → leitura do site e regras de site e IA
+- lib/lugar.ts   → dados da empresa e concorrentes no Google
+- Testes: npm test
+Itens que a Places API não entrega (descrição, serviços, postagens, respostas) são marcados à mão e ficam fora da nota até lá.
+
 ## Produção
 https://radar-gmn.vercel.app (variáveis GOOGLE_PLACES_API_KEY e APP_SENHA configuradas no Vercel)

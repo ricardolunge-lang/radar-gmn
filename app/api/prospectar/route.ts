@@ -7,7 +7,7 @@ export const maxDuration = 60;
 const texto = (x: unknown): x is string => typeof x === "string" && x.trim().length > 1 && x.length <= 80;
 /** Só o dono usa: cada busca gasta de 1 a 7 chamadas da cota do Google. */
 export async function POST(req: Request) {
-  if (!ehDono(req)) return NextResponse.json({ erro: "Entre com a senha." }, { status: 401 });
+  if (!(await ehDono(req))) return NextResponse.json({ erro: "Entre com a senha." }, { status: 401 });
   const trava = limite(req, "prospectar", 20, 40); if (trava) return trava;
   const { cidade, nicho, modo, jaTem } = (await req.json().catch(() => ({}))) as { cidade?: unknown; nicho?: unknown; modo?: unknown; jaTem?: unknown };
   if (!texto(cidade) || !texto(nicho) || typeof modo !== "string" || !Object.hasOwn(MODOS, modo)) return NextResponse.json({ erro: "Digite o nicho e a cidade." }, { status: 400 });

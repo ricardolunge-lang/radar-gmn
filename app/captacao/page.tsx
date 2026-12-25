@@ -4,7 +4,7 @@ import { notaGeral, num, prioridades, type Resultado } from "@/lib/analise";
 import { api } from "@/lib/api";
 import { pedir, temExtensao, type Lida } from "@/lib/ponte";
 import { abordagem, chance, ETAPAS, ganchoDe, juntarLeads, linkZap, type Etapa, type Lead, type LeadNovo } from "@/lib/leads";
-import { MODOS, type Modo, type Prospeccao, type Prospecto } from "@/lib/prospectar";
+import { MODOS, varrerExtensao, type Modo, type Prospeccao, type Prospecto } from "@/lib/prospectar";
 import { Menu } from "@/componentes/menu";
 import { Entrada, usarQuadro } from "@/componentes/usarquadro";
 import "@/componentes/analise.css";
@@ -25,14 +25,16 @@ export default function Captacao() {
   const [apagar, setApagar] = useState(false);
   const [aviso, setAviso] = useState("");
   const janela = useRef<HTMLDialogElement>(null);
-  const [termo, setTermo] = useState(""), [etapa, setEtapa] = useState("");
+  const [etapa, setEtapa] = useState("");
   const [cidade, setCidade] = useState(""), [ramo, setRamo] = useState(""), [modo, setModo] = useState<Modo>("site"), [resumo, setResumo] = useState("");
   const atual = useRef(quadro); atual.current = quadro;
-  /** Busca por cidade e nicho direto na API do Google, sem extensão. Funciona no celular. */
+  /** Busca por cidade e nicho. Usa a extensão quando ela existe; sem ela (no celular), a API do Google. */
   async function prospectar() {
     setAviso(""); setResumo(""); setNovos(null); setFora(new Set()); setEtapa("Procurando clientes no Google…");
     try {
-      const r = await api<Prospeccao>("/api/prospectar", { cidade, nicho: ramo, modo, jaTem: leads.map((l) => l.id) });
+      const ids = leads.map((l) => l.id);
+      const r = temExtensao() ? await varrerExtensao(ramo.trim(), cidade.trim(), modo, new Set(ids), (t) => pedir<Lida[]>("buscar", { termo: t }), (n) => setEtapa(`Procurando clientes no Google… ${n} empresas vistas.`))
+        : await api<Prospeccao>("/api/prospectar", { cidade, nicho: ramo, modo, jaTem: ids }).catch((x: Error) => { throw new Error(/chave|faturamento/i.test(x.message) ? "Neste navegador a busca não funciona ainda. Use o Chrome do computador, com a extensão instalada." : x.message); });
       if (!r.lista.length) return setAviso(`Olhei ${r.vistos} empresas e nenhuma nova entrou nesta busca. Tente outro nicho, uma cidade vizinha ou o outro tipo de busca.`);
       setNicho(`${ramo.trim()} ${cidade.trim()}`.slice(0, 100)); setNovos(r.lista);
       setResumo(`${r.demo ? "Demonstração, sem dados reais. " : ""}${MODOS[r.modo]}. Olhei ${r.vistos} empresas${r.modo === "gmn" ? `; a do meio tem ${r.mediana} avaliações` : ""}.${r.lista.length < 20 ? " Não havia 20 que se encaixassem." : ""}`);
@@ -63,7 +65,7 @@ export default function Captacao() {
     } catch (x) { await Promise.all(filas); setAviso(`${(x as Error).message} O que já foi lido está guardado.`); }
     if (prontos.size) guardar(); setEtapa("");
   }
-  useEffect(() => { const q = new URLSearchParams(location.search).get("buscar"); if (q && estado === "pronto") { history.replaceState(null, "", "/captacao"); setTermo(q); buscar(q); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [estado]);
+  useEffect(() => { const q = new URLSearchParams(location.search).get("buscar"); if (q && estado === "pronto") { history.replaceState(null, "", "/captacao"); buscar(q); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [estado]);
   const lead = leads.find((l) => l.id === aberto);
   useEffect(() => { const j = janela.current; if (lead && j && !j.open) j.showModal(); if (!lead && j?.open) j.close(); }, [lead]);
   if (estado !== "pronto") return <main className="wrap analise"><Menu aba="/captacao" />{estado === "senha" ? <Entrada titulo="Captação" entrar={entrar} msg={msg} /> : <p className="aviso">{msg || "Abrindo a captação…"}</p>}</main>;
@@ -85,12 +87,11 @@ export default function Captacao() {
       <div><label htmlFor="ra">Nicho</label><input id="ra" value={ramo} maxLength={80} required onChange={(e) => setRamo(e.target.value)} placeholder="ex: dentista" /></div>
       <div><label htmlFor="ci">Cidade</label><input id="ci" value={cidade} maxLength={80} required onChange={(e) => setCidade(e.target.value)} placeholder="ex: Barra Velha, SC" /></div>
       <button disabled={!!etapa}>Buscar 20 clientes</button></form>
-    <details className="outra" open><summary>Buscar pela extensão do Chrome</summary><form className="filtros captar" onSubmit={(e) => { e.preventDefault(); buscar(termo); }}><div><label htmlFor="bu">Buscar empresas no Google</label><input id="bu" value={termo} maxLength={150} required onChange={(e) => setTermo(e.target.value)} placeholder="ex: dentista em Barra Velha" /></div><button disabled={!!etapa}>Buscar</button></form></details>
     {semLer.length > 0 && !novos && <p><button type="button" className="btn ghost" disabled={!!etapa} onClick={() => lerTodas(semLer.slice(0, 40))}>Ler {Math.min(40, semLer.length)} {semLer.length === 1 ? "perfil" : "perfis"} por completo</button></p>}
-    {etapa && <p className="aviso" aria-live="polite">{etapa}{etapa.startsWith("Procurando") ? "" : " Deixe esta aba aberta. As abas do Google fecham sozinhas."}</p>}
+    {etapa && <p className="aviso" aria-live="polite">{etapa}{etapa.startsWith("Procurando") && !temExtensao() ? "" : " Deixe esta aba aberta. As abas do Google fecham sozinhas."}</p>}
     {novos && <section className="importar"><h2>{novos.length} {novos.length === 1 ? "empresa encontrada" : "empresas encontradas"}</h2>{resumo && <p>{resumo}</p>}
       <div><label htmlFor="ni">Nicho</label><input id="ni" value={nicho} maxLength={100} onChange={(e) => setNicho(e.target.value)} placeholder="ex: clínica de estética Barra Velha" /></div>
-      <ul>{novos.map((n) => <li key={n.id}><label><input type="checkbox" checked={!fora.has(n.id)} onChange={() => setFora((s) => { const x = new Set(s); if (!x.delete(n.id)) x.add(n.id); return x; })} /><span>{n.nome}<small>{[`${n.nota === null ? "sem nota" : `nota ${num(n.nota)}`}, ${n.avaliacoes} avaliações`, n.tel, ...(n.falhas ? [] : chance(n).motivos.filter((m) => m === "sem site")), jaTem.has(n.id) ? "já está no funil" : ""].filter(Boolean).join(", ")}</small>{n.falhas && <small className="motivo">{n.falhas.join(". ")}</small>}{(n as Prospecto).endereco && <small>{(n as Prospecto).endereco}</small>}</span></label>{n.falhas && n.url && <a href={n.url} target="_blank" rel="noreferrer">Ver no Maps</a>}</li>)}</ul>
+      <ul>{novos.map((n) => <li key={n.id}><label><input type="checkbox" checked={!fora.has(n.id)} onChange={() => setFora((s) => { const x = new Set(s); if (!x.delete(n.id)) x.add(n.id); return x; })} /><span>{n.nome}<small>{[`${n.nota === null ? "sem nota" : `nota ${num(n.nota)}`}, ${n.avaliacoes} avaliações`, n.tel, ...(n.falhas ? [] : chance(n).motivos.filter((m) => m === "sem site")), jaTem.has(n.id) ? "já está no funil" : ""].filter(Boolean).join(", ")}</small>{n.falhas && <small className="motivo">{n.falhas.join(". ")}</small>}{(n as Prospecto).endereco && <small>{(n as Prospecto).endereco}</small>}</span></label><div className="fazer-rel"><a className="btn" href={`/?id=${encodeURIComponent(n.id)}`} target="_blank">Fazer relatório</a>{n.url && <a href={n.url} target="_blank" rel="noreferrer">Ver no Maps</a>}</div></li>)}</ul>
       <div className="acoes"><button type="button" disabled={!marcados.length} onClick={() => { gravar(juntarLeads(leads, marcados.map((n) => { const { endereco: _, ...l } = n as Prospecto; return { ...l, nicho: nicho.trim() }; }), D)); setNovos(null); history.replaceState(null, "", "/captacao"); }}>Guardar {marcados.length}</button><button type="button" className="btn ghost" onClick={() => { setNovos(null); history.replaceState(null, "", "/captacao"); }}>Descartar</button></div></section>}
     {!leads.length ? !novos && <div className="vazio"><h1>Seu funil está vazio</h1><p>Escolha o que procurar, o nicho e a cidade aqui em cima. Cada empresa chega com os problemas encontrados e a mensagem de abordagem. Com a extensão, dá para ler o perfil inteiro e ter a nota.</p><a className="btn ghost" href="/extensao">Instalar a extensão</a></div> : <>
       <div className="filtros"><div><label htmlFor="f">Nicho</label><select id="f" value={filtro} onChange={(e) => setFiltro(e.target.value)}><option value="">Todos</option>{nichos.map((n) => <option key={n}>{n}</option>)}</select></div>

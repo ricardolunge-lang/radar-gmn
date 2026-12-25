@@ -1,3 +1,4 @@
+import { varrerExtensao } from "../lib/prospectar";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
@@ -164,4 +165,12 @@ test("prospecção: segue as páginas do Google e só amplia por região quando 
     assert.equal((await varrer("dentista", "Barra Velha", "k", () => false)).length, 60); assert.equal(n, 3); assert.equal(corpos[1].pageToken, "t0");
     n = 0; corpos.length = 0; assert.equal((await varrer("dentista", "Barra Velha", "k", () => true)).length, 140); assert.equal(n, 7); assert.ok(corpos[6].locationRestriction.rectangle.low);
   } finally { globalThis.fetch = antes; }
+});
+
+test("busca pela extensão: segue pelos bairros, tira fechadas e vizinhas, para em 20", async () => {
+  const e = (i: number, b: string, x = {}) => ({ id: `ChIJ${i}`, nome: `D${i}`, categorias: ["Dentista"], endereco: `R. Tal, ${i} - Sala 02 - ${b}, Barra Velha - SC, 88390-000`, telefone: "(47) 99999-0000", site: i % 2 ? "https://d.com.br" : "", nota: 5, avaliacoes: 10 + i, fotos: 9, dono: true, lat: -26.6, lng: -48.7, horario: true, fechado: false, ...x });
+  const termos: string[] = [], r = await varrerExtensao("dentista", "barra velha", "site", new Set(["ChIJ2"]), async (t) => { termos.push(t); const k = (termos.length - 1) * 20; return Array.from({ length: 20 }, (_, i) => e(k + i, i % 3 ? "Centro" : "Itajuba", i === 4 ? { fechado: true } : i === 6 ? { endereco: "R. X, 1 - Centro, Penha - SC, 88385-000" } : {})); }, () => {});
+  assert.deepEqual(termos, ["dentista em barra velha", "dentista em Centro, barra velha", "dentista em Itajuba, barra velha"]);
+  assert.equal(r.lista.length, 20); assert.ok(r.lista.every((l) => l.site === false && l.falhas.length && !["ChIJ2", "ChIJ4", "ChIJ6"].includes(l.id)));
+  await assert.rejects(varrerExtensao("x", "y", "gmn", new Set(), async () => { throw new Error("parou"); }, () => {}));
 });

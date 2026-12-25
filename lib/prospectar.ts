@@ -1,5 +1,7 @@
 import { ehRede, mediana, num, simples } from "./analise";
+import { lerEndereco } from "./externo";
 import type { LeadNovo } from "./leads";
+import type { Lida } from "./ponte";
 export const MODOS = { site: "Sem site próprio", gmn: "Google Meu Negócio fraco" } as const;
 export type Modo = keyof typeof MODOS;
 export const QUANTOS = 20;
@@ -52,4 +54,24 @@ export function quadrantes(l: Achado[]): Quadra[] {
   const la = p.map((a) => a.lat!), ln = p.map((a) => a.lng!), s = Math.min(...la), n = Math.max(...la), o = Math.min(...ln), e = Math.max(...ln), ml = (s + n) / 2, mn = (o + e) / 2;
   if (s === n || o === e) return [];
   return [[s, o, ml, mn], [s, mn, ml, e], [ml, o, n, mn], [ml, mn, n, e]].map(([a, b, c, d]) => ({ low: { latitude: a, longitude: b }, high: { latitude: c, longitude: d } }));
+}
+
+/** Empresa lida pela extensão na lista do Google Maps, no mesmo formato da API. */
+export const daExtensao = (e: Lida): Achado => ({ id: e.id, nome: e.nome, endereco: e.endereco, cidade: lerEndereco(e.endereco).cidade, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.nome)}&query_place_id=${e.id}`, tel: e.telefone, link: e.site, nota: e.nota, avaliacoes: e.avaliacoes, fotos: e.fotos, horario: e.horario, lat: e.lat, lng: e.lng });
+/** Bairros que mais aparecem nos endereços, para continuar a busca além dos 20 resultados de cada lista. */
+export function bairros(l: Achado[], cidade: string): string[] {
+  const m = new Map<string, number>();
+  for (const a of daCidade(l, cidade)) { const b = / - ([^,]+?), [^,]+ - [A-Z]{2}(?:,|$)/.exec(a.endereco)?.[1]?.split(" - ").at(-1)?.trim(); if (b && !/\d/.test(b)) m.set(b, (m.get(b) ?? 0) + 1); }
+  return [...m].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+}
+/** Busca o nicho na cidade e depois bairro por bairro, até juntar 20 que se encaixam. No máximo 6 listas, para não cansar o Google. */
+export async function varrerExtensao(nicho: string, cidade: string, modo: Modo, jaTem: Set<string>, buscar: (termo: string) => Promise<Lida[]>, aoAndar: (vistos: number) => void): Promise<Prospeccao> {
+  const todos = new Map<string, Achado>(), feitos = new Set<string>(); let r = escolher([], modo, cidade, jaTem);
+  for (let i = 0; i < 6 && r.lista.length < QUANTOS; i++) {
+    const b = i ? bairros([...todos.values()], cidade).find((x) => !feitos.has(x)) : ""; if (b === undefined) break; feitos.add(b);
+    let l: Lida[]; try { l = await buscar(b ? `${nicho} em ${b}, ${cidade}` : `${nicho} em ${cidade}`); } catch (e) { if (!i) throw e; break; } // o que já foi achado continua valendo
+    for (const e of l) if (!e.fechado) todos.set(e.id, daExtensao(e));
+    r = escolher([...todos.values()], modo, cidade, jaTem); aoAndar(r.vistos); if (!i && l.length < 15) break; // cidade pequena: a primeira lista já mostrou todas
+  }
+  return { demo: false, modo, ...r };
 }

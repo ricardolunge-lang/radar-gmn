@@ -2,7 +2,7 @@
 export const VERSAO_MINIMA = 2;
 export const temExtensao = () => typeof document !== "undefined" && Number((document.documentElement.dataset.brazaExt ?? "0").split(".")[0]) >= VERSAO_MINIMA;
 export const extensaoVelha = () => typeof document !== "undefined" && !!document.documentElement.dataset.brazaExt && !temExtensao();
-export type Lida = { id: string; nome: string; categorias: string[]; endereco: string; telefone: string; site: string; nota: number | null; avaliacoes: number; fotos: number; dono: boolean; lat: number | null; lng: number | null };
+export type Lida = { id: string; nome: string; categorias: string[]; endereco: string; telefone: string; site: string; nota: number | null; avaliacoes: number; fotos: number; dono: boolean; lat: number | null; lng: number | null; horario: boolean; fechado: boolean };
 type Recado = { de?: string; id?: string; etapa?: string; parcial?: unknown; fim?: boolean; dado?: unknown; erro?: string };
 /** Pede um trabalho à extensão. A leitura abre abas em segundo plano, que fecham sozinhas. */
 export function pedir<T>(tipo: "buscar" | "analisar" | "lote" | "posicoes", dados: Record<string, unknown>, aoAndar?: (etapa: string) => void, aoChegar?: (parcial: unknown) => void): Promise<T> {

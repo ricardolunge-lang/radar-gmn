@@ -30,7 +30,8 @@ export function lerExterno(x: unknown, agora = Date.now()): { perfil: Perfil; le
   };
   const conc = arr(o.concorrentes).slice(0, 20).map((c) => c as O).filter((c) => c && txt(c.nome, 200));
   const leitura: Leitura = {
-    categorias, descricao: txt(p.descricao, 800), fotos, logo: p.logo === true, feriado: typeof p.feriado === "boolean" ? p.feriado : null, atributos: n(p.atributos, 0, 500) ?? 0, hist: arr(p.hist).slice(0, 5).map((v) => n(v, 0, 1e7) ?? 0),
+    categorias, descricao: txt(p.descricao, 1600).normalize("NFKC").slice(0, 800), // letras enfeitadas viram letras comuns
+    fotos, logo: p.logo === true, feriado: typeof p.feriado === "boolean" ? p.feriado : null, atributos: n(p.atributos, 0, 500) ?? 0, hist: arr(p.hist).slice(0, 5).map((v) => n(v, 0, 1e7) ?? 0),
     servicos: arr(p.servicos).slice(0, 80).map((s) => [txt(arr(s)[0], 120), txt(arr(s)[1], 300)] as [string, string]).filter((s) => s[0]),
     posts: arr(p.posts).slice(0, 10).map((s) => ({ dias: dias(arr(s)[0]), texto: txt(arr(s)[1], 160) })).sort((a, b) => a.dias - b.dias),
     destaque: arr(p.reviews).slice(0, 20).map((r) => r as O).filter((r) => r && n(r.estrelas, 1, 5)).map((r) => ({ dias: dias(r.em), estrelas: r.estrelas as number, respondida: r.respondida === true, texto: txt(r.texto, 220) })),

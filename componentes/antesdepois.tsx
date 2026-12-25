@@ -34,7 +34,7 @@ export function AntesDepois({ d }: { d: DadosCliente }) {
 }
 export function Posicoes({ d }: { d: DadosCliente }) {
   if (!d.grade || gradesComparaveis(d)) return null; // já aparece no antes e depois
-  return <section><h2>Posição em pontos da cidade</h2><p className="apoio">Em que lugar a empresa aparece para quem procura "{d.grade.termo}" em cada ponto.</p>
+  return <section><h2>Onde a empresa aparece na cidade</h2>
     <GradeVista g={d.grade} /><Legenda />
     <p className="apoio nota-ad">Medição aproximada, de {dataBr(d.grade.data)}. O resultado de cada pessoa muda com o lugar, o horário e o histórico de buscas.</p></section>;
 }

@@ -5,9 +5,9 @@ import { alterar, lerArq } from "@/lib/guarda";
 import { mesmaOrigem } from "@/lib/limite";
 const nao = () => NextResponse.json({ erro: "Entre com a senha." }, { status: 401 });
 const falhou = (e: unknown) => { console.error("Links", e); return NextResponse.json({ erro: "Não consegui acessar os links. Tente de novo." }, { status: 502 }); };
-export async function GET(req: Request) { if (!ehDono(req)) return nao(); try { return NextResponse.json((await lerArq<Contagem>("cliques.json", vazia())).dado, { headers: { "Cache-Control": "no-store" } }); } catch (e) { return falhou(e); } }
+export async function GET(req: Request) { if (!(await ehDono(req))) return nao(); try { return NextResponse.json((await lerArq<Contagem>("cliques.json", vazia())).dado, { headers: { "Cache-Control": "no-store" } }); } catch (e) { return falhou(e); } }
 export async function POST(req: Request) {
-  if (!mesmaOrigem(req) || !ehDono(req)) return nao();
+  if (!mesmaOrigem(req) || !(await ehDono(req))) return nao();
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>, t = (x: unknown, m: number) => (typeof x === "string" ? x.trim().slice(0, m) : "");
   try {
     if (b.apagar) return NextResponse.json(await alterar<Contagem>("cliques.json", vazia(), (c) => { const { [String(b.apagar)]: _x, ...dias } = c.dias; return { ...c, links: c.links.filter((l) => l.cod !== b.apagar), dias }; }));

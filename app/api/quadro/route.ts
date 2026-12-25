@@ -6,11 +6,11 @@ import { mesmaOrigem } from "@/lib/limite";
 const nao = () => NextResponse.json({ erro: "Entre com a senha." }, { status: 401 });
 const falhou = (e: unknown) => { console.error("Quadro", e); return NextResponse.json({ erro: "Não consegui acessar o quadro. Tente de novo." }, { status: 502 }); };
 export async function GET(req: Request) {
-  if (!ehDono(req)) return nao();
+  if (!(await ehDono(req))) return nao();
   try { return NextResponse.json(await ler(), { headers: { "Cache-Control": "no-store" } }); } catch (e) { return falhou(e); }
 }
 export async function PUT(req: Request) {
-  if (!mesmaOrigem(req) || !ehDono(req)) return nao();
+  if (!mesmaOrigem(req) || !(await ehDono(req))) return nao();
   const txt = await req.text();
   if (txt.length > 3e6) return NextResponse.json({ erro: "O quadro ficou grande demais." }, { status: 413 });
   let c: { quadro?: unknown; versao?: string | null }; try { c = JSON.parse(txt); } catch { c = {}; }

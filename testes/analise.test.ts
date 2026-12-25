@@ -4,7 +4,8 @@ import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/an
 import { barrado, itensSite, validarUrl, type Coleta } from "../lib/site";
 import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link";
 import { PASSOS } from "../lib/passos";
-import { pontos } from "../lib/grade";
+import { recorte } from "../lib/mapa";
+import { explicarGrade, gradeValida, pontos, resumoGrade } from "../lib/grade";
 import { juntar, marcasSalvas, quadroValido } from "../lib/quadro";
 import { contar, mesAntes, resumoMes, robo, vazia } from "../lib/cliques";
 import { gerarTermos, lerPlanilha, NICHOS } from "../lib/demanda";
@@ -69,6 +70,13 @@ test("grade: 25 pontos, norte em cima, empresa no meio", () => {
   assert.equal(p.length, 25); assert.ok(Math.abs(p[12].lat + 26.6) < 1e-9 && Math.abs(p[12].lng + 48.7) < 1e-9);
   assert.ok(p[0].lat > p[24].lat && p[0].lng < p[4].lng);
   assert.ok(Math.abs((p[11].lat - p[6].lat) * 110.574 + 1) < 0.01);
+});
+test("mapa: frase simples, água fora da conta e pontos dentro do quadro", () => {
+  const pos = Array(25).fill(15); pos[9] = pos[14] = pos[19] = 2; const g = { termo: "barbearia", espaco: 1, pos, data: "2026-12-25", lat: -26.63, lng: -48.69, agua: [9, 14] };
+  assert.ok(gradeValida(g)); assert.ok(!gradeValida({ ...g, agua: [99] })); assert.ok(!gradeValida({ ...g, lat: "x" }));
+  assert.deepEqual([resumoGrade(g).top3, resumoGrade(g).total], [1, 23]);
+  assert.equal(explicarGrade(g), 'Quem pesquisa "barbearia" ao lado da empresa a encontra em 15º lugar, com 14 concorrentes na frente. Ela fica entre os 3 primeiros em 1 dos 23 pontos medidos.');
+  for (const km of [0.5, 1, 2, 3]) { const m = recorte(g.lat, g.lng, km, pontos(g.lat, g.lng, km)); assert.ok(m.tiles.length <= 36); assert.ok(Math.abs(m.pts[12].x - 50) < 0.01); assert.ok(m.pts.every((p) => p.x > 5 && p.x < 95 && p.y > 5 && p.y < 95)); }
 });
 test("quadro guarda o antes, preserva o trabalho e reconhece o que foi corrigido", async () => {
   const base = { demo: true, perfil: PERFIL_DEMO, siteAnalisado: null, avisoSite: null, itens: [], concorrentes: CONCORRENTES_DEMO, consulta: "x" }, m = { nome: "B", contato: "" };

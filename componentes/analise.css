@@ -138,3 +138,10 @@
 @media print { .folha p { orphans: 3; widows: 3; } .nota-ad { break-inside: avoid; } }
 .lido dl { display: grid; grid-template-columns: 150px 1fr; gap: 10px 20px; margin: 0; font-size: 14px; } .lido dt { color: #555b80; } .lido dd { margin: 0; overflow-wrap: anywhere; } .lido dd span { display: block; margin-bottom: 6px; }
 @media (max-width: 640px) { .lido dl { grid-template-columns: 1fr; gap: 2px; } .lido dd { margin-bottom: 12px; } }
+.grade .frase { max-width: 56ch; margin: 8px auto 14px; font-size: 17px; font-weight: 600; line-height: 1.45; color: #14183a; } .grade small { display: block; max-width: 60ch; margin: 10px auto 0; }
+.mapa.ruas { position: relative; display: block; max-width: 600px; aspect-ratio: 1; padding: 0; overflow: hidden; } .mapa.ruas img { position: absolute; max-width: none; } .mapa.ruas .veu { position: absolute; inset: 0; background: rgba(255, 255, 255, .28); }
+.mapa.ruas .pt { position: absolute; width: 9.6%; transform: translate(-50%, -50%); font-size: clamp(11px, 2.6vw, 16px); border: 2px solid #fff; } .mapa.ruas .pt.aqui { width: 12.5%; box-shadow: 0 0 0 4px #2433ff; }
+.mapa.ruas .etq { position: absolute; transform: translate(-50%, calc(-100% - 34px)); background: #2433ff; color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .mapa.ruas .credito { position: absolute; right: 0; bottom: 0; background: rgba(255, 255, 255, .85); color: #333; font-size: 10px; padding: 2px 6px; text-decoration: none; }
+.grades .mapa.ruas { padding: 0; } .grades .mapa.ruas .pt { font-size: 11px; } .grades .mapa.ruas .etq { display: none; } .grades .frase { font-size: 14px; }
+@media (max-width: 640px) { .mapa.ruas { padding: 0; } .mapa.ruas .pt { width: 11.5%; } .mapa.ruas .pt.aqui { width: 14%; } .mapa.ruas .etq { transform: translate(-50%, calc(-100% - 27px)); } }
+@media print { .mapa.ruas { max-width: 430px; } .mapa.ruas .pt { font-size: 12px; } }

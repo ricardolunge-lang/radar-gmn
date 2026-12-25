@@ -8,6 +8,7 @@ import { codificar, montarDados } from "@/lib/link";
 import { juntarLeads, linkZap } from "@/lib/leads";
 import { extensaoVelha, pedir, temExtensao, type Lida } from "@/lib/ponte";
 import { pontos } from "@/lib/grade";
+import { pontosNaAgua } from "@/lib/mapa";
 import { juntar, type Empresa } from "@/lib/quadro";
 import { dataBr } from "@/componentes/antesdepois";
 import { GradeVista, Legenda } from "@/componentes/grade";
@@ -87,8 +88,13 @@ export default function Analise() {
     e.preventDefault(); setMedindo(true); setErro("");
     try {
       const { id, lat, lng } = res!.perfil;
-      if (temExtensao()) setGrade({ termo: termo.trim(), espaco, data: new Date().toLocaleDateString("sv-SE"), pos: await pedir<number[]>("posicoes", { id, termo: termo.trim(), pontos: pontos(lat!, lng!, espaco) }, setEtapa) });
-      else setGrade(await api<Grade>("/api/posicao", { id, termo, lat, lng, espaco }));
+      const pts = pontos(lat!, lng!, espaco), agua = (await pontosNaAgua(pts).catch(() => [])).filter((i) => i !== 12), terra = pts.flatMap((_, i) => (agua.includes(i) ? [] : [i])); // a empresa sempre conta
+      const extra = { lat: lat!, lng: lng!, ...(agua.length ? { agua } : {}) };
+      if (temExtensao()) {
+        const lidas = await pedir<number[]>("posicoes", { id, termo: termo.trim(), pontos: terra.map((i) => pts[i]) }, setEtapa), pos: number[] = Array(pts.length).fill(0);
+        terra.forEach((i, k) => { pos[i] = lidas[k]; });
+        setGrade({ termo: termo.trim(), espaco, data: new Date().toLocaleDateString("sv-SE"), pos, ...extra });
+      } else setGrade({ ...(await api<Grade>("/api/posicao", { id, termo, lat, lng, espaco })), ...extra });
     }
     catch (x) { setErro((x as Error).message); } finally { setMedindo(false); setEtapa(""); }
   }
@@ -160,7 +166,7 @@ export default function Analise() {
           {res.perfil.lat !== null && <form className="linha" onSubmit={medir}>
             <div className="cresce"><label htmlFor="t">Posição na cidade: o que o cliente pesquisa</label><input id="t" value={termo} maxLength={100} onChange={(e) => setTermo(e.target.value)} placeholder="ex: clínica de estética" required /></div>
             <div className="curto"><label htmlFor="e">Um ponto a cada</label><select id="e" value={espaco} onChange={(e) => setEspaco(Number(e.target.value))}><option value={0.5}>500 metros</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={3}>3 km</option></select></div>
-            <button className="btn ghost" disabled={medindo}>{medindo ? etapa || "Medindo 25 pontos…" : "Ver posições"}</button>
+            <button className="btn ghost" disabled={medindo}>{medindo ? etapa || "Medindo os pontos…" : "Ver posições"}</button>
           </form>}
           {modo === "trabalho" && <div className="linha envio"><button type="button" onClick={levar} disabled={levado === "Salvando…"}>{salva ? "Atualizar no meu quadro" : "Levar para o meu quadro"}</button><button type="button" className="btn ghost" onClick={captar} disabled={captado === "Salvando…"}>Guardar em Captação</button>
             <p className="dica" aria-live="polite">{captado === "ok" ? <>Guardada. <a href="/captacao">Abrir a captação</a>. </> : captado === "senha" ? <><a href="/captacao" target="_blank">Entre na captação</a> uma vez neste aparelho e tente de novo. </> : captado && `${captado} `}{levado === "ok" ? <>Pronto. <a href={`/quadro?id=${encodeURIComponent(res.perfil.id)}`}>Abrir o quadro</a></> : levado === "senha" ? <><a href="/quadro" target="_blank">Entre no quadro</a> uma vez neste aparelho e tente de novo.</> : levado || (salva ? `No quadro desde ${dataBr(salva.antes.data)}.` : "Cada problema vira um cartão com o passo a passo.")}</p></div>}
@@ -185,7 +191,7 @@ export default function Analise() {
             <label className="btn ghost arquivo">{marca.logo ? "Trocar logo" : "Pôr logo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => logo(e.target.files?.[0])} /></label>
           </div>}
         </section>
-        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} grade={grade && <section><h2>Posição em pontos da cidade</h2><p className="apoio">Busca: "{grade.termo}". Medição aproximada.</p><GradeVista g={grade} /><Legenda /></section>} />}
+        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} grade={grade && <section><h2>Onde a empresa aparece na cidade</h2><p className="apoio">Medição aproximada, muda conforme a pessoa e o horário.</p><GradeVista g={grade} /><Legenda /></section>} />}
       </div>}
     </main>
   );

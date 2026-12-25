@@ -27,7 +27,7 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/cliques.ts, app/w/[cod] e app/resultados → links de WhatsApp que contam cliques
 - extensao/ → extensão do Chrome (v2). fundo.js abre as páginas do Google em segundo plano, leitor.js lê os dados que a página entrega, ponte.js liga ao sistema (lib/ponte.ts). lib/externo.ts confere os dados e monta os itens. Nada é marcado à mão. Depois de mexer: aumente a versão no manifest e rode sh extensao/empacotar.sh. Se o Google mudar a página, ajuste os índices em leitor.js.
 
-As abas Meu quadro e Captação são privadas: senha APP_SENHA (Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
+As abas Meu quadro e Captação são privadas: senha criada em /criar-senha com link de uso único (lib/dono.ts; antes disso vale a APP_SENHA do Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
 A análise é pública, sem senha (decisão do Ricardo). lib/limite.ts segura abuso simples; o teto real é a cota da Places API no Google Cloud.
 A Places API não entrega descrição, serviços, postagens, respostas e outros itens: são marcados à mão e ficam fora da nota até lá.
 

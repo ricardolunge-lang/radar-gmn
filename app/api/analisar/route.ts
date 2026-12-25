@@ -7,8 +7,8 @@ import { coletar, ErroSite, itemForaDoAr, itensSite, normalizarSite } from "@/li
 
 export const maxDuration = 60;
 export async function POST(req: Request) {
-  const trava = limite(req); if (trava) return trava;
   const { id, site, externo } = (await req.json().catch(() => ({}))) as { id?: string; site?: string; externo?: unknown };
+  const trava = externo ? limite(req, "extensao", 250, 500) : limite(req); if (trava) return trava;
   const ext = externo ? lerExterno(externo) : null; // veio da extensão: não usa a chave do Google
   if (!ext && (externo || !idValido(id))) return NextResponse.json({ erro: "Escolha uma empresa." }, { status: 400 });
   const chave = process.env.GOOGLE_PLACES_API_KEY;
@@ -24,12 +24,12 @@ export async function POST(req: Request) {
       ext ? { consulta: ext.consulta, lista: ext.concorrentes } : chave ? concorrentes(perfil, chave).catch(() => ({ consulta: null, lista: [] })) : { consulta: "Clínica de estética em Barra Velha", lista: CONCORRENTES_DEMO },
       alvo ? coletar(alvo).catch((e: Error) => e) : null,
     ]);
-    const base = itensPerfil(perfil, conc.lista), itens = ext ? completar(base, ext.lido) : base;
+    const base = itensPerfil(perfil, conc.lista), itens = ext ? completar(base, ext.leitura, perfil) : base;
     if (col instanceof Error) {
       avisoSite = col instanceof ErroSite ? col.message : "Não consegui ler o site.";
       if (col instanceof ErroSite && col.foraDoAr) itens.push(itemForaDoAr(col.message));
     } else if (col) itens.push(...itensSite(col, perfil));
-    const r: Resultado = { demo: !chave && !ext, perfil, siteAnalisado: alvo, avisoSite, itens, concorrentes: conc.lista, consulta: conc.consulta };
+    const r: Resultado = { demo: !chave && !ext, perfil, siteAnalisado: alvo, avisoSite, itens: itens.filter((i) => i.status !== "conferir"), leitura: ext?.leitura, concorrentes: conc.lista, consulta: conc.consulta };
     return NextResponse.json(r);
   } catch (e) { return NextResponse.json({ erro: (e as Error).message }, { status: 502 }); }
 }

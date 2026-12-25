@@ -36,8 +36,24 @@ export const SITE: Record<string, T> = {
   sitemap: t("ia", "Mapa do site", 4, "Falta o mapa do site", "Os buscadores podem demorar mais para achar todas as páginas.", "Tem mapa do site"),
 };
 
+/** Itens do perfil que só a leitura completa da extensão alcança. */
+export const EXTRA: Record<string, T & { fazer: string }> = {
+  "servicos-texto": { ...t("perfil", "Explicação dos serviços", 4, "Os serviços estão sem explicação", "O cliente vê só o nome e não entende o que está incluído nem para quem serve.", "Os serviços têm explicação"), fazer: "Escrever de 1 a 3 frases em cada serviço: o que é, para quem e como funciona." },
+  "categorias-conc": { ...t("perfil", "Categorias que os concorrentes usam", 4, "Os concorrentes usam categorias que esta empresa não usa", "Cada categoria abre a porta para mais buscas.", "Usa as mesmas categorias dos concorrentes"), fazer: "Comparar as categorias e adicionar as que forem verdadeiras." },
+  negativas: { ...t("perfil", "Críticas respondidas", 8, "Há crítica de cliente sem resposta da empresa", "É das primeiras coisas que a pessoa lê, e o silêncio parece descaso.", "As críticas foram respondidas"), fazer: "Responder hoje, com calma, reconhecendo o problema e chamando para resolver." },
+  ritmo: { ...t("perfil", "Ritmo de avaliações", 7, "Chegam poucas avaliações novas", "Avaliação nova mostra que a empresa está ativa e atendendo bem agora.", "Recebe avaliações novas com frequência"), fazer: "Meta de 3 avaliações novas por mês, pedindo no fim de cada atendimento." },
+  "fotos-conc": { ...t("perfil", "Fotos comparadas aos concorrentes", 4, "Os concorrentes mostram mais fotos", "Entre dois perfis lado a lado, chama mais atenção o que mostra o trabalho.", "Tem tantas fotos quanto os concorrentes"), fazer: "Subir de 5 a 10 fotos reais por mês até alcançar os concorrentes." },
+  atributos: { ...t("perfil", "Informações extras", 3, "Faltam informações como formas de pagamento e acesso", "São dúvidas simples que fazem o cliente ligar para outro lugar.", "Informa pagamento, acesso e outros detalhes"), fazer: "Editar perfil > Mais: marcar pagamento, acessibilidade e formas de atendimento." },
+};
+
 /** Sugestão em linguagem de cliente e quando fazer. */
 export const SUGESTAO: Record<string, [string, Prazo]> = {
+  "servicos-texto": ["Escrever uma explicação curta para cada serviço.", "semana"],
+  "categorias-conc": ["Acrescentar as categorias que os concorrentes usam e que a empresa também atende.", "semana"],
+  negativas: ["Responder as críticas com educação e oferecer uma solução.", "semana"],
+  ritmo: ["Pedir avaliação no fim de cada atendimento, com meta mensal.", "trimestre"],
+  "fotos-conc": ["Publicar fotos novas todo mês até alcançar os concorrentes.", "trimestre"],
+  atributos: ["Marcar no perfil as formas de pagamento, o acesso e os tipos de atendimento.", "semana"],
   dono: ["Assumir o perfil com a conta da empresa e fazer a verificação do Google.", "semana"],
   paginas: ["Criar uma página para cada serviço principal, com explicação, fotos e botão de contato.", "trimestre"],
   aberto: ["Corrigir a situação da empresa no perfil hoje mesmo.", "semana"],
@@ -97,5 +113,6 @@ export const DEPOIS: Record<string, string> = {
   nota: "Críticas respondidas e mais clientes satisfeitos avaliando",
   "nota-concorrentes": "Nota mais perto da média dos concorrentes",
   categoria: "Categoria que descreve bem o serviço principal",
+  ritmo: "Avaliações novas todo mês",
   "fora-do-ar": "Site no ar e funcionando",
 };

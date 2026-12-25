@@ -23,7 +23,7 @@ export type Perfil = {
 };
 export type Resultado = {
   demo: boolean; perfil: Perfil; siteAnalisado: string | null; avisoSite: string | null;
-  itens: Item[]; concorrentes: Concorrente[]; consulta: string | null;
+  itens: Item[]; concorrentes: Concorrente[]; consulta: string | null; leitura?: import("./externo").Leitura;
 };
 
 export const AREAS: Record<Area, { nome: string; peso: number }> = {

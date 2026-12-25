@@ -8,6 +8,7 @@ export function Provas({ d }: { d: DadosCliente }) {
   if (d.pos) f.push(d.pos[0] ? [`${d.pos[0]}º`, `lugar na busca "${d.consulta}", entre ${d.pos[1]} empresas vistas`] : ["Fora", `das ${d.pos[1]} primeiras na busca "${d.consulta}"`]);
   if (d.conc.length >= 3) f.push([`${mais} de ${d.conc.length}`, "concorrentes comparados têm mais avaliações"]);
   if (med !== null && med > d.avaliacoes) f.push([String(med - d.avaliacoes), `avaliações a menos que o concorrente do meio da lista, que tem ${med}`]);
+  f.push(...(d.fatos ?? []));
   if (d.grade) { const g = resumoGrade(d.grade); f.push([`${g.top3} de ${g.total}`, "pontos da cidade em que a empresa aparece entre as 3 primeiras"]); }
   if (d.demanda) f.push([d.demanda.total.toLocaleString("pt-BR"), `buscas por mês pelos serviços do nicho em ${d.demanda.cidade}`]);
   const barras = [{ n: d.nome, v: d.avaliacoes, nota: d.nota, eu: true }, ...d.conc.filter((c) => c[0]).slice(0, 5).map((c) => ({ n: c[0], v: c[2], nota: c[1], eu: false }))].sort((a, b) => b.v - a.v), max = Math.max(1, ...barras.map((b) => b.v));

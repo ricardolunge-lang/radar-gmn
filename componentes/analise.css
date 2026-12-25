@@ -51,11 +51,6 @@
 .selo.parcial { background: #ffefd0; color: #7a4a00; }
 .selo.ruim { background: #ffdfe0; color: #96141c; }
 .selo.conferir { background: #e8eaf6; color: #454b70; }
-.manual { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid #dfe2f2; }
-.manual small { display: block; color: #555b80; font-size: 13px; }
-.simnao { display: flex; gap: 6px; flex: none; }
-.simnao button { background: #fff; color: #12163a; border: 1px solid #b9bedb; height: 44px; padding: 0 14px; font-size: 14px; }
-.simnao button[aria-pressed="true"] { background: #12163a; color: #fff; border-color: #12163a; }
 .folha table { width: 100%; border-collapse: collapse; font-size: 14px; break-inside: avoid; }
 .folha th { text-align: left; color: #555b80; font-weight: 600; }
 .folha th, .folha td { padding: 9px 8px 9px 0; border-bottom: 1px solid #dfe2f2; }
@@ -87,8 +82,7 @@
   .barras div { grid-template-columns: 116px 1fr 72px; }
   .bons { columns: 1; }
   .item { grid-template-columns: 1fr; gap: 6px; } .selo { justify-self: start; padding: 3px 10px; }
-  .manual { flex-direction: column; align-items: flex-start; gap: 10px; }
-}
+  }
 @media print {
   @page { size: A4; margin: 12mm; }
   html, body { background: #fff; }
@@ -142,3 +136,5 @@
 .barrasv > p { display: block; }
 @media print { .grade + .legenda, .nota-ad { break-before: avoid; } }
 @media print { .folha p { orphans: 3; widows: 3; } .nota-ad { break-inside: avoid; } }
+.lido dl { display: grid; grid-template-columns: 150px 1fr; gap: 10px 20px; margin: 0; font-size: 14px; } .lido dt { color: #555b80; } .lido dd { margin: 0; overflow-wrap: anywhere; } .lido dd span { display: block; margin-bottom: 6px; }
+@media (max-width: 640px) { .lido dl { grid-template-columns: 1fr; gap: 2px; } .lido dd { margin-bottom: 12px; } }

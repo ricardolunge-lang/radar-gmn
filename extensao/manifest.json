@@ -1,9 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Análise Braza",
-  "version": "1.0.0",
-  "description": "Analisa o perfil no Google e o site da empresa aberta no Google Maps.",
+  "version": "2.0.0",
+  "description": "Lê sozinha os perfis do Google e manda para o sistema Análise Braza.",
   "icons": { "16": "icone16.png", "48": "icone48.png", "128": "icone128.png" },
-  "action": { "default_popup": "painel.html", "default_title": "Analisar esta empresa" },
-  "permissions": ["activeTab", "scripting", "storage"]
+  "action": { "default_popup": "painel.html", "default_title": "Análise Braza" },
+  "background": { "service_worker": "fundo.js" },
+  "content_scripts": [{ "matches": ["https://radar-gmn.vercel.app/*"], "js": ["ponte.js"], "run_at": "document_start" }],
+  "host_permissions": ["https://www.google.com/*"],
+  "permissions": ["activeTab", "scripting"]
 }

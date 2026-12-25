@@ -1,59 +1,22 @@
-const SISTEMA = "https://radar-gmn.vercel.app";
-const tela = document.getElementById("t");
+const SISTEMA = "https://radar-gmn.vercel.app", tela = document.getElementById("t");
 const el = (t, txt, p = {}) => Object.assign(document.createElement(t), { textContent: txt ?? "" }, p);
-const mostrar = (...n) => tela.replaceChildren(...n);
-const num = (n) => (n === null ? "sem nota" : n.toFixed(1).replace(".", ","));
-
-async function codificar(o) {
-  const z = new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-  const b = new Uint8Array(await new Response(z).arrayBuffer());
-  return btoa(Array.from(b, (x) => String.fromCharCode(x)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-function listar(r, aba) {
-  const ul = el("ul");
-  for (const [i, x] of r.lista.entries()) {
-    const b = el("button", null, { type: "button" });
-    b.append(el("b", `${i + 1}. ${x.nome}`), el("small", `Nota ${num(x.nota)}, ${x.avaliacoes} avaliações, ${x.site ? "com site" : "sem site"}`));
-    b.onclick = async () => { await chrome.storage.session.set({ busca: { termo: r.termo, lista: r.lista } }); await chrome.tabs.update(aba.id, { url: x.url }); mostrar(el("p", "Abrindo o perfil. Quando ele carregar, clique de novo no ícone da extensão.")); };
-    const li = el("li"); li.append(b); ul.append(li);
-  }
-  const todas = el("button", `Guardar ${r.lista.length} em Captação`, { type: "button", className: "leve" });
-  todas.onclick = async () => { todas.disabled = true; chrome.tabs.create({ url: `${SISTEMA}/captacao#l=${await codificar({ v: 1, nicho: r.termo ?? "", lista: r.lista.map((x) => ({ ...x, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.nome)}&query_place_id=${x.id}` })) })}` }); };
-  mostrar(el("h1", r.termo ? `Busca: ${r.termo}` : "Empresas na lista"), el("p", "Escolha uma para analisar. Role a lista do Maps para carregar mais."), todas, ul);
-}
-async function empresa(r) {
-  const p = r.perfil, dl = el("dl");
-  const linha = (a, b) => dl.append(el("dt", a), el("dd", b));
-  linha("Categoria", p.categoria || "não apareceu"); linha("Nota", `${num(p.nota)}, ${p.avaliacoes} avaliações`); linha("Site", p.site ? new URL(p.site).hostname : "não tem"); linha("Telefone", p.telefone || "não tem");
-  const b = el("button", "Abrir análise completa", { type: "button" });
-  b.onclick = async () => {
-    b.disabled = true;
-    // se a empresa veio de uma busca, manda a lista para mostrar a posição e os concorrentes
-    let termo = r.lista.length ? r.termo : null, lista = r.lista;
-    if (!lista.some((x) => x.id === p.id)) { const s = (await chrome.storage.session.get("busca")).busca; if (s?.lista.some((x) => x.id === p.id)) ({ termo, lista } = s); else lista = []; }
-    const conc = lista.length ? lista.slice(0, 20).map(({ id, nome, nota, avaliacoes }) => ({ id, nome, nota, avaliacoes })) : r.parecidos;
-    chrome.tabs.create({ url: `${SISTEMA}/#x=${await codificar({ v: 1, perfil: p, concorrentes: conc, consulta: lista.length ? termo : null })}` });
-  };
-  const n = [el("h1", p.nome), dl];
-  if (!r.visao) n.push(el("p", "Volte para a aba Visão geral do perfil e clique de novo no ícone, para a leitura sair completa.", { className: "aviso" }));
-  mostrar(...n, b);
-  b.focus();
+const botao = (txt, url, leve) => el("button", txt, { type: "button", className: leve ? "leve" : "", onclick: () => { chrome.tabs.create({ url }); window.close(); } });
+// o código 0x…:0x… do endereço vira o mesmo código de empresa que o Google usa
+function empresaDe(url) {
+  const d = /!19s(ChIJ[\w-]+)/.exec(url); if (d) return d[1];
+  const m = [...url.matchAll(/!1s0x([0-9a-f]+):0x([0-9a-f]+)/gi)].at(-1); if (!m) return null;
+  const le = (h) => { const p = h.padStart(16, "0"); return Array.from({ length: 8 }, (_, i) => parseInt(p.substr(14 - i * 2, 2), 16)); };
+  return btoa(String.fromCharCode(10, 18, 9, ...le(m[1]), 17, ...le(m[2]))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 (async () => {
   const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
-  let u; try { u = new URL(aba.url); } catch { u = null; }
-  const google = u && /(^|\.)google\.com(\.br)?$/.test(u.hostname);
-  if (!google || !u.pathname.startsWith("/maps")) {
-    const q = google ? u.searchParams.get("q") : null;
-    const b = el("button", q ? `Procurar "${q}" no Maps` : "Abrir o Google Maps", { type: "button" });
-    b.onclick = () => chrome.tabs.create({ url: q ? `https://www.google.com/maps/search/${encodeURIComponent(q)}?hl=pt-BR` : "https://www.google.com/maps?hl=pt-BR" });
-    return mostrar(el("p", "Abra uma empresa no Google Maps e clique de novo no ícone."), b);
-  }
-  try {
-    const [{ result: r }] = await chrome.scripting.executeScript({ target: { tabId: aba.id }, func: lerMaps });
-    if (!r.idioma) { const b = el("button", "Abrir em português", { type: "button" }); b.onclick = () => { u.searchParams.set("hl", "pt-BR"); chrome.tabs.update(aba.id, { url: u.href }); window.close(); }; return mostrar(el("p", "A leitura só funciona com o Google Maps em português."), b); }
-    if (r.tipo === "empresa") return empresa(r);
-    if (r.tipo === "lista") return listar(r, aba);
-    mostrar(el("p", "Não achei uma empresa aberta. Pesquise no Maps, espere carregar e clique de novo no ícone."));
-  } catch (e) { mostrar(el("p", "Não consegui ler esta página. Atualize o Maps e tente de novo.", { className: "aviso" })); console.error(e); }
+  let u = null; try { u = new URL(aba.url); } catch { /* aba sem endereço */ }
+  const google = u && /(^|\.)google\.com(\.br)?$/.test(u.hostname), n = [];
+  const id = google && /\/maps\/place\//.test(u.pathname) ? empresaDe(aba.url) : null;
+  const termo = google ? (/\/maps\/search\/([^/@?]+)/.exec(u.pathname)?.[1] ?? u.searchParams.get("q")) : null;
+  let t = ""; try { t = termo ? decodeURIComponent(termo.replace(/\+/g, " ")) : ""; } catch { /* termo estranho */ }
+  if (id) { const nome = aba.title?.replace(/ [–-] Google Maps$/, "") ?? "Esta empresa"; n.push(el("h1", nome), el("p", "A leitura é automática e leva cerca de meio minuto."), botao("Analisar esta empresa", `${SISTEMA}/?id=${encodeURIComponent(id)}`)); }
+  else if (t) n.push(el("h1", t), el("p", "O que você quer fazer com esta pesquisa?"), botao("Captar todas as empresas", `${SISTEMA}/captacao?buscar=${encodeURIComponent(t)}`), botao("É uma empresa só: analisar", `${SISTEMA}/?busca=${encodeURIComponent(t)}`, true));
+  else n.push(el("p", "Abra uma empresa ou uma pesquisa no Google Maps, ou trabalhe direto no sistema."), botao("Abrir o sistema", SISTEMA));
+  tela.replaceChildren(...n); tela.querySelector("button")?.focus();
 })();

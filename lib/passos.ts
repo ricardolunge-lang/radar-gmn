@@ -1,5 +1,11 @@
 /** Passo a passo de cada item, para o quadro do Ricardo. "Editar perfil" é o painel que aparece ao pesquisar a empresa no Google com a conta que gerencia o perfil. */
 export const PASSOS: Record<string, string[]> = {
+  "servicos-texto": ["Abrir Editar serviços no painel do perfil", "Escrever de 1 a 3 frases em cada serviço", "Mandar para o cliente conferir", "Salvar e ver no celular"],
+  "categorias-conc": ["Ver no relatório as categorias que os concorrentes usam", "Perguntar ao cliente quais desses serviços ele faz", "Editar perfil > Sobre > Categoria da empresa > Adicionar outra categoria"],
+  negativas: ["Ler a crítica e perguntar ao cliente o que aconteceu", "Escrever a resposta: agradecer, reconhecer e chamar para resolver", "Pedir a aprovação do cliente e publicar", "Se a crítica quebra as regras do Google, denunciar"],
+  ritmo: ["Combinar a meta de avaliações do mês", "Deixar a mensagem com o link pronta no WhatsApp da empresa", "Definir quem pede no fim de cada atendimento", "Conferir o total toda sexta"],
+  "fotos-conc": ["Ver quantas fotos os concorrentes têm", "Marcar uma visita para fotografar", "Subir as fotos em partes, toda semana"],
+  atributos: ["Perguntar formas de pagamento, estacionamento, acessibilidade e se atende com hora marcada", "Editar perfil > Mais e marcar o que for verdade"],
   dono: ["Confirmar com o cliente se alguém já criou o perfil antes", "Abrir a empresa no Maps com a conta Google do cliente", "Clicar em Reivindicar esta empresa", "Fazer a verificação que o Google pedir, como vídeo ou telefone", "Depois de aprovado, pedir acesso de administrador para a sua conta"],
   paginas: ["Listar os 3 a 5 serviços mais importantes", "Criar uma página para cada um, com serviço e cidade no título", "Explicar, mostrar fotos e responder dúvidas em cada página", "Ligar todas no menu e na página inicial"],
   aberto: ["Confirmar com o cliente se a empresa está funcionando", "Editar perfil > Horário > marcar como aberta", "Conferir depois de 1 dia se o aviso sumiu no Maps"],

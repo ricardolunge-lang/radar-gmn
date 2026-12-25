@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Candidato, Item, Resultado, Status } from "@/lib/analise";
+import type { Candidato, Item, Resultado } from "@/lib/analise";
 import { api, ErroApi, lerQuadro, salvarQuadro, type Guardado } from "@/lib/api";
 import { total, type Demanda } from "@/lib/demanda";
 import type { Grade } from "@/lib/grade";
-import { abrirPacote, codificar, montarDados } from "@/lib/link";
+import { codificar, montarDados } from "@/lib/link";
 import { juntarLeads, linkZap } from "@/lib/leads";
-import { juntar, marcasSalvas, type Empresa } from "@/lib/quadro";
+import { extensaoVelha, pedir, temExtensao, type Lida } from "@/lib/ponte";
+import { pontos } from "@/lib/grade";
+import { juntar, type Empresa } from "@/lib/quadro";
 import { dataBr } from "@/componentes/antesdepois";
 import { GradeVista, Legenda } from "@/componentes/grade";
 import { Menu } from "@/componentes/menu";
@@ -33,7 +35,9 @@ export default function Analise() {
   const [medindo, setMedindo] = useState(false);
   const [salva, setSalva] = useState<Empresa | null>(null); // a mesma empresa no quadro, se houver
   const [levado, setLevado] = useState("");
-  const externo = useRef<{ perfil: { id: string } } | null>(null); // dados vindos da extensão
+  const externo = useRef<{ empresa: { id: string } } | null>(null); // última leitura da extensão
+  const [etapa, setEtapa] = useState("");
+  const [ext, setExt] = useState<"sim" | "velha" | "nao" | "">("");
   const [demandas, setDemandas] = useState<Demanda[]>([]);
   const [dem, setDem] = useState("");
   const [captado, setCaptado] = useState("");
@@ -41,19 +45,18 @@ export default function Analise() {
 
   useEffect(() => {
     try { const m = localStorage.getItem("marca"); if (m) setMarca({ ...PADRAO, ...JSON.parse(m) }); } catch { /* sem armazenamento */ }
-    const id = new URLSearchParams(location.search).get("id");
-    const m = /^#x=([\w-]+)$/.exec(location.hash);
-    if (m) abrirPacote(m[1]).then((x) => { externo.current = x as { perfil: { id: string } }; analisar(externo.current.perfil.id); }).catch(() => setErro("Os dados da extensão chegaram incompletos. Abra a empresa no Maps e tente de novo."));
-    else if (id) analisar(id);
+    setExt(temExtensao() ? "sim" : extensaoVelha() ? "velha" : "nao");
+    const q = new URLSearchParams(location.search), id = q.get("id"), b = q.get("busca");
+    if (id && /^[\w-]{3,300}$/.test(id)) analisar(id); else if (b) { setBusca(b); achar(b); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   function salvarMarca(m: Marca) { setMarca(m); try { localStorage.setItem("marca", JSON.stringify(m)); } catch { /* sem armazenamento */ } }
 
-  async function procurar(e: React.FormEvent) {
-    e.preventDefault(); setErro(""); setFase("buscando"); setRes(null); setLista(null);
+  async function achar(q: string) {
+    setErro(""); setFase("buscando"); setRes(null); setLista(null);
     try {
-      const r = await api<{ empresas: Candidato[] }>("/api/empresas", { busca });
-      if (r.empresas.length === 1) await analisar(r.empresas[0].id); else setLista(r.empresas);
+      const l = temExtensao() && !/^https?:/i.test(q.trim()) ? (await pedir<Lida[]>("buscar", { termo: q })).slice(0, 8).map((e): Candidato => ({ id: e.id, nome: e.nome, endereco: e.endereco, categoria: e.categorias[0] ?? "" })) : (await api<{ empresas: Candidato[] }>("/api/empresas", { busca: q })).empresas;
+      if (l.length === 1) await analisar(l[0].id); else setLista(l);
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
   async function analisar(id: string, siteManual?: string) {
@@ -62,16 +65,14 @@ export default function Analise() {
       // sem estar liberado no quadro, a análise segue igual, só sem histórico
       const doQuadro = lerQuadro().then((g) => { setDemandas(g.quadro.demandas ?? []); return g.quadro.empresas.find((e) => e.id === id) ?? null; }).catch(() => null);
       const emp = await doQuadro;
-      const r = await api<Resultado>("/api/analisar", { id, externo: externo.current?.perfil.id === id ? externo.current : undefined, site: siteManual ?? (emp?.site || undefined) });
-      // mantém o que já foi marcado à mão quando é a mesma empresa
-      const antes = res?.perfil.id === r.perfil.id ? new Map(itens.filter((i) => i.manual).map((i) => [i.id, i.status])) : emp ? marcasSalvas(emp) : new Map<string, Status>();
-      setItens(r.itens.map((i) => (i.manual && antes.has(i.id) ? { ...i, status: antes.get(i.id)! } : i)));
+      if (temExtensao() && !(siteManual && externo.current?.empresa.id === id)) { setEtapa("Abrindo o perfil…"); externo.current = await pedir("analisar", { id }, setEtapa); setEtapa("Analisando o site…"); }
+      const r = await api<Resultado>("/api/analisar", { id, externo: externo.current?.empresa.id === id ? externo.current : undefined, site: siteManual ?? (emp?.site || undefined) });
+      setItens(r.itens);
       if (res?.perfil.id !== r.perfil.id) { setGrade(null); const g = emp?.agora.grade; setTermo(g?.termo ?? r.perfil.categoria.toLowerCase()); setEspaco(g?.espaco ?? 1); }
       setSalva(emp); setLevado(""); setCaptado(""); setRes(r); setLista(null); setSite("");
       setTimeout(() => topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-    } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
+    } catch (x) { setErro((x as Error).message); } finally { setFase(""); setEtapa(""); }
   }
-  const marcar = (id: string, s: Status) => setItens((l) => l.map((i) => (i.id === id ? { ...i, status: i.status === s ? "conferir" : s } : i)));
   function logo(f?: File) {
     if (!f) return;
     if (f.size > 1e6) return setErro("A logo precisa ter até 1 MB.");
@@ -84,8 +85,12 @@ export default function Analise() {
   }, [res, itens, marca, grade, salva, demandas, dem]);
   async function medir(e: React.FormEvent) {
     e.preventDefault(); setMedindo(true); setErro("");
-    try { setGrade(await api<Grade>("/api/posicao", { id: res!.perfil.id, termo, lat: res!.perfil.lat, lng: res!.perfil.lng, espaco })); }
-    catch (x) { setErro((x as Error).message); } finally { setMedindo(false); }
+    try {
+      const { id, lat, lng } = res!.perfil;
+      if (temExtensao()) setGrade({ termo: termo.trim(), espaco, data: new Date().toLocaleDateString("sv-SE"), pos: await pedir<number[]>("posicoes", { id, termo: termo.trim(), pontos: pontos(lat!, lng!, espaco) }, setEtapa) });
+      else setGrade(await api<Grade>("/api/posicao", { id, termo, lat, lng, espaco }));
+    }
+    catch (x) { setErro((x as Error).message); } finally { setMedindo(false); setEtapa(""); }
   }
   async function captar() {
     setCaptado("Salvando…");
@@ -106,7 +111,6 @@ export default function Analise() {
       }
     } catch (x) { setLevado(x instanceof ErroApi && x.status === 401 ? "senha" : (x as Error).message); }
   }
-  const faltaConferir = itens.filter((i) => i.manual && i.status === "conferir").length;
   async function link() { return `${location.origin}/relatorio#${await codificar(dados!)}`; }
   async function copiar() {
     try { await navigator.clipboard.writeText(await link()); setAviso("Link copiado. É só colar na conversa com o cliente."); }
@@ -128,13 +132,14 @@ export default function Analise() {
   return (
     <main className="wrap analise">
       <Menu aba="/" />
-      <form className="busca nao-imprime" onSubmit={procurar}>
-        <div><label htmlFor="b">Empresa e cidade, ou link do Google</label>
+      <form className="busca nao-imprime" onSubmit={(e) => { e.preventDefault(); achar(busca); }}>
+        <div><label htmlFor="b">Empresa e cidade</label>
           <input id="b" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="ex: Padaria Central Barra Velha" required /></div>
         <button disabled={!!fase}>{fase === "buscando" ? "Buscando…" : fase === "analisando" ? "Analisando…" : "Analisar"}</button>
       </form>
       <div aria-live="polite" className="nao-imprime">
-        {fase === "analisando" && <p className="aviso">Lendo o perfil, o site e os concorrentes…</p>}
+        {fase === "analisando" && <p className="aviso">{etapa || "Lendo o perfil, o site e os concorrentes…"}{ext === "sim" && " Uma aba do Google abre e fecha sozinha. Não precisa mexer nela."}</p>}
+        {(ext === "nao" || ext === "velha") && !res && <p className="aviso">{ext === "velha" ? "Sua extensão é a versão antiga, que não lê tudo." : "Neste navegador a leitura é parcial."} <a href="/extensao">{ext === "velha" ? "Atualize a extensão" : "Instale a extensão"}</a> para ler o perfil inteiro sozinho.</p>}
         {erro && <p className="aviso erro">{erro}</p>}
         {lista && !lista.length && <p className="aviso">Não achei essa empresa. Tente o nome completo com a cidade.</p>}
       </div>
@@ -155,12 +160,11 @@ export default function Analise() {
           {res.perfil.lat !== null && <form className="linha" onSubmit={medir}>
             <div className="cresce"><label htmlFor="t">Posição na cidade: o que o cliente pesquisa</label><input id="t" value={termo} maxLength={100} onChange={(e) => setTermo(e.target.value)} placeholder="ex: clínica de estética" required /></div>
             <div className="curto"><label htmlFor="e">Um ponto a cada</label><select id="e" value={espaco} onChange={(e) => setEspaco(Number(e.target.value))}><option value={0.5}>500 metros</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={3}>3 km</option></select></div>
-            <button className="btn ghost" disabled={medindo}>{medindo ? "Medindo 25 pontos…" : "Ver posições"}</button>
+            <button className="btn ghost" disabled={medindo}>{medindo ? etapa || "Medindo 25 pontos…" : "Ver posições"}</button>
           </form>}
           {modo === "trabalho" && <div className="linha envio"><button type="button" onClick={levar} disabled={levado === "Salvando…"}>{salva ? "Atualizar no meu quadro" : "Levar para o meu quadro"}</button><button type="button" className="btn ghost" onClick={captar} disabled={captado === "Salvando…"}>Guardar em Captação</button>
             <p className="dica" aria-live="polite">{captado === "ok" ? <>Guardada. <a href="/captacao">Abrir a captação</a>. </> : captado === "senha" ? <><a href="/captacao" target="_blank">Entre na captação</a> uma vez neste aparelho e tente de novo. </> : captado && `${captado} `}{levado === "ok" ? <>Pronto. <a href={`/quadro?id=${encodeURIComponent(res.perfil.id)}`}>Abrir o quadro</a></> : levado === "senha" ? <><a href="/quadro" target="_blank">Entre no quadro</a> uma vez neste aparelho e tente de novo.</> : levado || (salva ? `No quadro desde ${dataBr(salva.antes.data)}.` : "Cada problema vira um cartão com o passo a passo.")}</p></div>}
           {modo === "cliente" && <>
-            {faltaConferir > 0 && <p className="aviso">Antes de enviar: {faltaConferir === 1 ? "falta 1 item" : `faltam ${faltaConferir} itens`} para conferir no perfil. Marque em Para trabalhar. Sem isso, eles ficam de fora do relatório.</p>}
             <div className="linha envio">
               <button type="button" onClick={whats}>Enviar pelo WhatsApp</button>
               <button type="button" className="btn ghost" onClick={copiar}>Copiar link</button>
@@ -181,7 +185,7 @@ export default function Analise() {
             <label className="btn ghost arquivo">{marca.logo ? "Trocar logo" : "Pôr logo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => logo(e.target.files?.[0])} /></label>
           </div>}
         </section>
-        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} marcar={marcar} grade={grade && <section><h2>Posição em pontos da cidade</h2><p className="apoio">Busca: "{grade.termo}". Medição aproximada.</p><GradeVista g={grade} /><Legenda /></section>} />}
+        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} grade={grade && <section><h2>Posição em pontos da cidade</h2><p className="apoio">Busca: "{grade.termo}". Medição aproximada.</p><GradeVista g={grade} /><Legenda /></section>} />}
       </div>}
     </main>
   );

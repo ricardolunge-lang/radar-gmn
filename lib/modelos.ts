@@ -9,6 +9,7 @@ export function modelos(id: string, e: Empresa): Modelo[] {
     { t: "Lembrete, 3 dias depois", texto: `Oi, [nome]! Passando para lembrar da avaliação da ${nome}. Se tiver um tempinho, o link é este: [link de avaliação]. Obrigado!` }];
   const M: Record<string, Modelo[]> = {
     "qtd-avaliacoes": pedir, "avaliacao-recente": pedir, "nota-concorrentes": pedir,
+    ritmo: pedir, negativas: [{ t: "Resposta para crítica", texto: `Oi, [nome]. Sentimos muito pela sua experiência com [o problema]. Isso não é o que queremos para quem vem até a ${nome}. Pode chamar a gente em ${e.tel || "[telefone]"} e falar com [responsável]? Queremos resolver com você.` }],
     respostas: [
       { t: "Avaliação boa", texto: `Oi, [nome]! Que bom saber que você gostou de [o que a pessoa citou]. Obrigado por contar. Quando precisar, a equipe da ${nome} está aqui.` },
       { t: "Só estrelas, sem texto", texto: `Oi, [nome]! Obrigado pela avaliação. Foi um prazer atender você na ${nome}.` },

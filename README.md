@@ -24,7 +24,7 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/precos.ts → sugestão de preço por porte e cidade; lib/proposta.ts e app/proposta → proposta (o documento abre em /proposta/ver)
 - lib/demanda.ts e app/demanda → buscas do nicho, com o arquivo do Planejador de palavras-chave
 - lib/cliques.ts, app/w/[cod] e app/resultados → links de WhatsApp que contam cliques
-- extensao/ → extensão do Chrome. Lê a tela do Maps (leitor.js) e manda pelo link; lib/externo.ts confere os dados. Depois de mexer: aumente a versão no manifest e rode sh extensao/empacotar.sh. Se o Google mudar a página, o ajuste é no leitor.js.
+- extensao/ → extensão do Chrome (v2). fundo.js abre as páginas do Google em segundo plano, leitor.js lê os dados que a página entrega, ponte.js liga ao sistema (lib/ponte.ts). lib/externo.ts confere os dados e monta os itens. Nada é marcado à mão. Depois de mexer: aumente a versão no manifest e rode sh extensao/empacotar.sh. Se o Google mudar a página, ajuste os índices em leitor.js.
 
 As abas Meu quadro e Captação são privadas: senha APP_SENHA (Vercel), pedida uma vez por aparelho. Os dados ficam no Blob privado analise-braza-quadro. Fora do Vercel, a senha é "teste" e o quadro fica num arquivo temporário.
 A análise é pública, sem senha (decisão do Ricardo). lib/limite.ts segura abuso simples; o teto real é a cota da Places API no Google Cloud.

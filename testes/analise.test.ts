@@ -10,9 +10,9 @@ import { contar, mesAntes, resumoMes, robo, vazia } from "../lib/cliques";
 import { gerarTermos, lerPlanilha, NICHOS } from "../lib/demanda";
 import { porteDe, sugerir } from "../lib/precos";
 import { propostaValida, simular } from "../lib/proposta";
-import { completar, lerExterno } from "../lib/externo";
-import { chance, juntarLeads, leadValido } from "../lib/leads";
-import { SITE, SUGESTAO } from "../lib/textos";
+import { completar, fatosDaLeitura, lerEndereco, lerExterno } from "../lib/externo";
+import { abordagem, chance, ganchoDe, juntarLeads, leadValido } from "../lib/leads";
+import { EXTRA, SITE, SUGESTAO } from "../lib/textos";
 import { converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
 const col = (html: string, robots: string | null = null): Coleta => ({ inicial: { url: "https://x.com.br/", html, ms: 300 }, extras: [], robots, sitemap: true });
@@ -87,15 +87,22 @@ test("quadro guarda o antes, preserva o trabalho e reconhece o que foi corrigido
   assert.equal((await decodificar(cod)).antes!.avaliacoes, 18);
 });
 
-const LIDO = { v: 1, perfil: { id: "ChIJRaFT7mwr2ZQRmoVPhO-bZhA", nome: "Agropecuária Icaraí", categoria: "Agricultura e pecuária", endereco: "R. Marino Atanásio Pinheiro, 417 - Jardim Icaraí, Barra Velha - SC, 88390-000", telefone: "(47) 99131-3335", site: "javascript:alert(1)", nota: 4.9, avaliacoes: 117, temHorario: true, aberto: true, lat: -26.63, lng: -48.69, reivindicar: false, reviews: 3, respondidas: 3, recente: true, feriado: false, servicos: null }, concorrentes: [{ id: "a", nome: "Amaral", nota: 4.4, avaliacoes: 136 }, {}, null], consulta: null };
-test("extensão: lê o endereço, descarta lixo e completa os itens", () => {
-  const e = lerExterno(LIDO)!;
+const T0 = Date.UTC(2026, 11, 25), seg = (d: number) => T0 / 1000 - d * 86400;
+const LIDO = { v: 2, empresa: { id: "ChIJRaFT7mwr2ZQRmoVPhO-bZhA", nome: "Clínica X", categorias: ["Dentista"], endereco: "R. Marino Atanásio Pinheiro, 417 - Jardim Icaraí, Barra Velha - SC, 88390-000", telefone: "(47) 99131-3335", site: "javascript:alert(1)", nota: 4.7, avaliacoes: 218, horario: true, fechado: false, dono: true, lat: -26.63, lng: -48.69, fotos: 22, descricao: "Curta", servicos: [["Canal", ""], ["Aparelho", "x".repeat(50)]], posts: [[seg(200), "velha"], [seg(45), "nova"]], logo: true, feriado: false, hist: [13, 0, 3, 8, 194], reviews: [{ em: seg(10), estrelas: 5, respondida: false, texto: "bom" }, { em: seg(160), estrelas: 1, respondida: false, texto: "ruim" }], temas: [["preço", 4]], atributos: 9 },
+  recentes: Array.from({ length: 12 }, (_, i) => ({ dias: i * 20, estrelas: 5, respondida: i === 0 })), redes: [], consulta: "Dentista em Barra Velha", concorrentes: Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, nome: `C${i}`, nota: 5, avaliacoes: 50, fotos: 60, categorias: ["Dentista", "Ortodontista"] })) };
+test("extensão: nenhum item fica para conferir à mão, e o lixo é descartado", async () => {
+  const e = lerExterno(LIDO, T0)!, l = completar(itensPerfil(e.perfil, e.concorrentes), e.leitura, e.perfil);
   assert.deepEqual([e.perfil.rua, e.perfil.numero, e.perfil.cidade, e.perfil.cep, e.perfil.site], ["R. Marino Atanásio Pinheiro", "417", "Barra Velha", "88390-000", null]);
-  assert.equal(e.concorrentes.length, 1);
-  const l = completar(itensPerfil(e.perfil, e.concorrentes), e.lido);
-  assert.equal(st(l, "respostas"), "ok"); assert.equal(st(l, "feriados"), "ruim"); assert.equal(st(l, "dono"), "ok"); assert.equal(st(l, "fotos"), "conferir"); assert.equal(st(l, "servicos"), "conferir");
-  assert.equal(lerExterno({ perfil: { id: "<x>", nome: "a" } }), null); assert.equal(lerExterno(null), null);
-  assert.equal(lerExterno({ perfil: { ...LIDO.perfil, endereco: "Av. Paraná, 399 - Sl 7 - Centro, Barra Velha - SC, 88390-000" } })!.perfil.cidade, "Barra Velha");
+  assert.deepEqual(l.filter((i) => i.status === "conferir").map((i) => i.id), ["capa"]); // logo existe: sai do relatório
+  for (const [id, x] of Object.entries({ descricao: "parcial", servicos: "parcial", "servicos-texto": "parcial", postagens: "parcial", respostas: "ruim", negativas: "ruim", ritmo: "parcial", secundarias: "ruim", "categorias-conc": "parcial", "redes-perfil": "ruim", feriados: "ruim", "fotos-conc": "ruim", dono: "ok", atributos: "ok", "avaliacao-recente": "ok" })) assert.equal(st(l, id), x, id);
+  assert.match(l.find((i) => i.id === "categorias-conc")!.achado, /Ortodontista/); assert.match(l.find((i) => i.id === "postagens")!.achado, /45 dias/);
+  for (const id of Object.keys(EXTRA)) assert.ok(SUGESTAO[id] && PASSOS[id], id);
+  assert.equal(fatosDaLeitura(e.leitura).length, 5);
+  const vis = l.filter((i) => i.status !== "conferir"), d = montarDados({ demo: false, perfil: e.perfil, siteAnalisado: null, avisoSite: null, itens: vis, concorrentes: e.concorrentes, consulta: e.consulta, leitura: e.leitura }, vis, { nome: "B", contato: "" });
+  const volta = itensDoCliente(await decodificar(await codificar(d))); assert.equal(notaGeral(volta), notaGeral(vis)); assert.equal(volta.length, vis.length);
+  assert.match(abordagem("X", ganchoDe(vis)), /crítica de cliente sem resposta e várias avaliações/);
+  assert.equal(lerExterno({ v: 2, empresa: { id: "<x>", nome: "a" } }), null); assert.equal(lerExterno({ v: 1, perfil: {} }), null); assert.equal(lerExterno(null), null);
+  assert.equal(lerEndereco("Av. Paraná, 399 - Sl 7 - Centro, Barra Velha - SC, 88390-000").cidade, "Barra Velha");
 });
 test("captação não repete empresa e preserva o trabalho", () => {
   const n = { id: "x1", nome: "A", nicho: "n", url: "https://www.google.com/maps/x", tel: "", nota: 4, avaliacoes: 3, site: false };

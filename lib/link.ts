@@ -2,13 +2,15 @@
 import { itensPerfil, prioridades, type Concorrente, type Item, type Perfil, type Resultado, type Status } from "./analise";
 import { gradeValida, type Grade } from "./grade";
 import { total, type Demanda } from "./demanda";
-import { SITE } from "./textos";
+import { fatosDaLeitura } from "./externo";
+import { EXTRA, SITE } from "./textos";
 
 export type DadosCliente = {
   v: 1; data: string; nome: string; categoria: string; cidade: string; nota: number | null; avaliacoes: number; fotos: number | null; temSite: boolean;
   situacao: "lido" | "sem" | "erro"; consulta: string | null; conc: [string, number | null, number][]; st: Record<string, Status>; quem: string; contato: string;
   grade?: Grade; antes?: DadosCliente;
   pos?: [number, number]; // lugar na busca (0 = fora) e quantas foram vistas
+  fatos?: [string, string][];
   demanda?: { cidade: string; data: string; total: number; top: [string, number][] };
 };
 export function montarDados(r: Resultado, itens: Item[], m: { nome: string; contato: string }, grade?: Grade | null, antes?: DadosCliente | null, dem?: Demanda | null): DadosCliente {
@@ -19,10 +21,11 @@ export function montarDados(r: Resultado, itens: Item[], m: { nome: string; cont
     conc: r.concorrentes.filter((c) => !c.proprio).map((c, i) => [i < 5 ? c.nome : "", c.nota, c.avaliacoes]),
     st: Object.fromEntries(itens.map((i) => [i.id, i.status])), quem: m.nome, contato: m.contato,
     ...(r.consulta && r.concorrentes.length > 2 ? { pos: [r.concorrentes.findIndex((c) => c.proprio) + 1, r.concorrentes.length] as [number, number] } : {}),
+    ...(r.leitura ? { fatos: fatosDaLeitura(r.leitura) } : {}),
     ...(dem ? { demanda: { cidade: dem.cidade, data: dem.data, total: total(dem), top: dem.termos.slice(0, 6) } } : {}),
     ...(grade ? { grade } : {}),
     // no "antes" só vai o que a comparação usa; os nomes dos concorrentes ficam de fora
-    ...(antes ? { antes: { ...antes, antes: undefined, demanda: undefined, quem: "", contato: "", consulta: null, conc: antes.conc.map((c) => ["", c[1], c[2]] as [string, number | null, number]) } } : {}),
+    ...(antes ? { antes: { ...antes, antes: undefined, fatos: undefined, demanda: undefined, quem: "", contato: "", consulta: null, conc: antes.conc.map((c) => ["", c[1], c[2]] as [string, number | null, number]) } } : {}),
   };
 }
 /** Refaz os itens a partir dos dados do link, com os textos atuais. */
@@ -31,7 +34,7 @@ export function itensDoCliente(d: DadosCliente): Item[] {
   const conc: Concorrente[] = d.conc.map(([nome, nota, avaliacoes], i) => ({ id: String(i), nome, nota, avaliacoes, proprio: false }));
   const perfil = itensPerfil(p, conc).filter((i) => d.st[i.id]).map((i) => ({ ...i, status: d.st[i.id] }));
   // "site no perfil" apontando para rede social tem texto próprio
-  const site = Object.entries(SITE).filter(([id]) => d.st[id]).map(([id, t]) => ({ id, ...t, status: d.st[id], achado: "", acao: "" }));
+  const site = Object.entries({ ...EXTRA, ...SITE }).filter(([id]) => d.st[id]).map(([id, t]) => ({ id, area: t.area, titulo: t.titulo, peso: t.peso, cliente: t.cliente, bom: t.bom, status: d.st[id], achado: "", acao: "" }));
   return [...perfil, ...site];
 }
 export { prioridades };
@@ -47,7 +50,7 @@ export async function codificar(d: unknown): Promise<string> {
 function valido(d: DadosCliente): boolean {
   return d?.v === 1 && [d.nome, d.categoria, d.cidade, d.data, d.quem, d.contato].every((x) => typeof x === "string") && Array.isArray(d.conc) && typeof d.avaliacoes === "number" && !!d.st
     && Object.values(d.st).every((x) => ["ok", "parcial", "ruim", "conferir"].includes(x)) && (d.grade === undefined || gradeValida(d.grade))
-    && (d.pos === undefined || (Array.isArray(d.pos) && d.pos.every(Number.isInteger))) && (d.demanda === undefined || (typeof d.demanda.total === "number" && typeof d.demanda.cidade === "string" && typeof d.demanda.data === "string" && Array.isArray(d.demanda.top) && d.demanda.top.every((t) => typeof t[0] === "string" && typeof t[1] === "number")));
+    && (d.fatos === undefined || (Array.isArray(d.fatos) && d.fatos.length <= 10 && d.fatos.every((f) => Array.isArray(f) && typeof f[0] === "string" && typeof f[1] === "string"))) && (d.pos === undefined || (Array.isArray(d.pos) && d.pos.every(Number.isInteger))) && (d.demanda === undefined || (typeof d.demanda.total === "number" && typeof d.demanda.cidade === "string" && typeof d.demanda.data === "string" && Array.isArray(d.demanda.top) && d.demanda.top.every((t) => typeof t[0] === "string" && typeof t[1] === "number")));
 }
 /** Abre um pacote de dados vindo num link (relatório do cliente ou extensão). */
 export async function abrirPacote(s: string): Promise<unknown> {

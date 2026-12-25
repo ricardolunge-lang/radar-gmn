@@ -4,6 +4,7 @@ import { notaGeral, num, prioridades, type Resultado } from "@/lib/analise";
 import { api } from "@/lib/api";
 import { pedir, temExtensao, type Lida } from "@/lib/ponte";
 import { abordagem, chance, ETAPAS, ganchoDe, juntarLeads, linkZap, type Etapa, type Lead, type LeadNovo } from "@/lib/leads";
+import { MODOS, type Modo, type Prospeccao, type Prospecto } from "@/lib/prospectar";
 import { Menu } from "@/componentes/menu";
 import { Entrada, usarQuadro } from "@/componentes/usarquadro";
 import "@/componentes/analise.css";
@@ -25,9 +26,20 @@ export default function Captacao() {
   const [aviso, setAviso] = useState("");
   const janela = useRef<HTMLDialogElement>(null);
   const [termo, setTermo] = useState(""), [etapa, setEtapa] = useState("");
+  const [cidade, setCidade] = useState(""), [ramo, setRamo] = useState(""), [modo, setModo] = useState<Modo>("site"), [resumo, setResumo] = useState("");
   const atual = useRef(quadro); atual.current = quadro;
+  /** Busca por cidade e nicho direto na API do Google, sem extensão. Funciona no celular. */
+  async function prospectar() {
+    setAviso(""); setResumo(""); setNovos(null); setFora(new Set()); setEtapa("Procurando clientes no Google…");
+    try {
+      const r = await api<Prospeccao>("/api/prospectar", { cidade, nicho: ramo, modo, jaTem: leads.map((l) => l.id) });
+      if (!r.lista.length) return setAviso(`Olhei ${r.vistos} empresas e nenhuma nova entrou nesta busca. Tente outro nicho, uma cidade vizinha ou o outro tipo de busca.`);
+      setNicho(`${ramo.trim()} ${cidade.trim()}`.slice(0, 100)); setNovos(r.lista);
+      setResumo(`${r.demo ? "Demonstração, sem dados reais. " : ""}${MODOS[r.modo]}. Olhei ${r.vistos} empresas${r.modo === "gmn" ? `; a do meio tem ${r.mediana} avaliações` : ""}.${r.lista.length < 20 ? " Não havia 20 que se encaixassem." : ""}`);
+    } catch (x) { setAviso((x as Error).message); } finally { setEtapa(""); }
+  }
   async function buscar(q: string) {
-    setAviso(""); if (!temExtensao()) return setAviso("A busca de empresas usa a extensão nova. Instale ou atualize na aba Extensão, no computador.");
+    setResumo(""); setAviso(""); if (!temExtensao()) return setAviso("A busca de empresas usa a extensão nova. Instale ou atualize na aba Extensão, no computador.");
     setEtapa("Buscando empresas no Google Maps…"); setNovos(null); setFora(new Set());
     try {
       const l = await pedir<Lida[]>("buscar", { termo: q });
@@ -68,14 +80,19 @@ export default function Captacao() {
   const cols: Etapa[] = perdidos ? [...COLS, "nao"] : COLS;
   return <main className="wrap quadro"><Menu aba="/captacao" />
     {(msg || aviso) && <p className="aviso erro" role="alert">{msg || aviso}</p>}
-    <form className="filtros captar" onSubmit={(e) => { e.preventDefault(); buscar(termo); }}><div><label htmlFor="bu">Buscar empresas no Google</label><input id="bu" value={termo} maxLength={150} required onChange={(e) => setTermo(e.target.value)} placeholder="ex: dentista em Barra Velha" /></div><button disabled={!!etapa}>Buscar</button>
-      {semLer.length > 0 && !novos && <button type="button" className="btn ghost" disabled={!!etapa} onClick={() => lerTodas(semLer.slice(0, 40))}>Ler {Math.min(40, semLer.length)} {semLer.length === 1 ? "perfil" : "perfis"} por completo</button>}</form>
-    {etapa && <p className="aviso" aria-live="polite">{etapa} Deixe esta aba aberta. As abas do Google fecham sozinhas.</p>}
-    {novos && <section className="importar"><h2>{novos.length} empresas encontradas</h2>
+    <form className="prospectar" onSubmit={(e) => { e.preventDefault(); prospectar(); }}>
+      <fieldset><legend>O que procurar</legend>{(Object.keys(MODOS) as Modo[]).map((m) => <label key={m}><input type="radio" name="modo" checked={modo === m} onChange={() => setModo(m)} /><span>{MODOS[m]}</span></label>)}</fieldset>
+      <div><label htmlFor="ra">Nicho</label><input id="ra" value={ramo} maxLength={80} required onChange={(e) => setRamo(e.target.value)} placeholder="ex: dentista" /></div>
+      <div><label htmlFor="ci">Cidade</label><input id="ci" value={cidade} maxLength={80} required onChange={(e) => setCidade(e.target.value)} placeholder="ex: Barra Velha, SC" /></div>
+      <button disabled={!!etapa}>Buscar 20 clientes</button></form>
+    <details className="outra"><summary>Buscar pela extensão do Chrome</summary><form className="filtros captar" onSubmit={(e) => { e.preventDefault(); buscar(termo); }}><div><label htmlFor="bu">Buscar empresas no Google</label><input id="bu" value={termo} maxLength={150} required onChange={(e) => setTermo(e.target.value)} placeholder="ex: dentista em Barra Velha" /></div><button disabled={!!etapa}>Buscar</button></form></details>
+    {semLer.length > 0 && !novos && <p><button type="button" className="btn ghost" disabled={!!etapa} onClick={() => lerTodas(semLer.slice(0, 40))}>Ler {Math.min(40, semLer.length)} {semLer.length === 1 ? "perfil" : "perfis"} por completo</button></p>}
+    {etapa && <p className="aviso" aria-live="polite">{etapa}{etapa.startsWith("Procurando") ? "" : " Deixe esta aba aberta. As abas do Google fecham sozinhas."}</p>}
+    {novos && <section className="importar"><h2>{novos.length} {novos.length === 1 ? "empresa encontrada" : "empresas encontradas"}</h2>{resumo && <p>{resumo}</p>}
       <div><label htmlFor="ni">Nicho</label><input id="ni" value={nicho} maxLength={100} onChange={(e) => setNicho(e.target.value)} placeholder="ex: clínica de estética Barra Velha" /></div>
-      <ul>{novos.map((n) => <li key={n.id}><label><input type="checkbox" checked={!fora.has(n.id)} onChange={() => setFora((s) => { const x = new Set(s); if (!x.delete(n.id)) x.add(n.id); return x; })} /><span>{n.nome}<small>{[`${n.nota === null ? "sem nota" : `nota ${num(n.nota)}`}, ${n.avaliacoes} avaliações`, n.tel, ...chance(n).motivos.filter((m) => m === "sem site"), jaTem.has(n.id) ? "já está no funil" : ""].filter(Boolean).join(", ")}</small></span></label></li>)}</ul>
-      <div className="acoes"><button type="button" disabled={!marcados.length} onClick={() => { gravar(juntarLeads(leads, marcados.map((n) => ({ ...n, nicho: nicho.trim() })), D)); setNovos(null); history.replaceState(null, "", "/captacao"); }}>Guardar {marcados.length}</button><button type="button" className="btn ghost" onClick={() => { setNovos(null); history.replaceState(null, "", "/captacao"); }}>Descartar</button></div></section>}
-    {!leads.length ? !novos && <div className="vazio"><h1>Seu funil está vazio</h1><p>Busque um nicho e uma cidade aqui em cima, como "dentista em Barra Velha". Depois mande ler os perfis: cada empresa ganha nota, lista de problemas e mensagem de abordagem.</p><a className="btn ghost" href="/extensao">Instalar a extensão</a></div> : <>
+      <ul>{novos.map((n) => <li key={n.id}><label><input type="checkbox" checked={!fora.has(n.id)} onChange={() => setFora((s) => { const x = new Set(s); if (!x.delete(n.id)) x.add(n.id); return x; })} /><span>{n.nome}<small>{[`${n.nota === null ? "sem nota" : `nota ${num(n.nota)}`}, ${n.avaliacoes} avaliações`, n.tel, ...(n.falhas ? [] : chance(n).motivos.filter((m) => m === "sem site")), jaTem.has(n.id) ? "já está no funil" : ""].filter(Boolean).join(", ")}</small>{n.falhas && <small className="motivo">{n.falhas.join(". ")}</small>}{(n as Prospecto).endereco && <small>{(n as Prospecto).endereco}</small>}</span></label>{n.falhas && n.url && <a href={n.url} target="_blank" rel="noreferrer">Ver no Maps</a>}</li>)}</ul>
+      <div className="acoes"><button type="button" disabled={!marcados.length} onClick={() => { gravar(juntarLeads(leads, marcados.map((n) => { const { endereco: _, ...l } = n as Prospecto; return { ...l, nicho: nicho.trim() }; }), D)); setNovos(null); history.replaceState(null, "", "/captacao"); }}>Guardar {marcados.length}</button><button type="button" className="btn ghost" onClick={() => { setNovos(null); history.replaceState(null, "", "/captacao"); }}>Descartar</button></div></section>}
+    {!leads.length ? !novos && <div className="vazio"><h1>Seu funil está vazio</h1><p>Escolha o que procurar, o nicho e a cidade aqui em cima. Cada empresa chega com os problemas encontrados e a mensagem de abordagem. Com a extensão, dá para ler o perfil inteiro e ter a nota.</p><a className="btn ghost" href="/extensao">Instalar a extensão</a></div> : <>
       <div className="filtros"><div><label htmlFor="f">Nicho</label><select id="f" value={filtro} onChange={(e) => setFiltro(e.target.value)}><option value="">Todos</option>{nichos.map((n) => <option key={n}>{n}</option>)}</select></div>
         <button type="button" className="btn ghost" aria-pressed={perdidos} onClick={() => setPerdidos(!perdidos)}>{perdidos ? "Esconder" : "Mostrar"} quem não quis</button><span className="salvo" aria-live="polite">{salvo === "salvando" ? "Salvando…" : salvo === "salvo" ? "Salvo" : ""}</span></div>
       <div className="placar">{atrasados > 0 && <div><b className="hoje">{atrasados}</b><span>para retornar hoje</span></div>}{cols.map((k) => <div key={k}><b>{vis.filter((l) => l.etapa === k).length}</b><span>{ETAPAS[k].toLowerCase()}</span></div>)}</div>

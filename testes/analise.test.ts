@@ -13,7 +13,8 @@ import { propostaValida, simular } from "../lib/proposta";
 import { completar, fatosDaLeitura, lerEndereco, lerExterno } from "../lib/externo";
 import { abordagem, chance, ganchoDe, juntarLeads, leadValido } from "../lib/leads";
 import { EXTRA, SITE, SUGESTAO } from "../lib/textos";
-import { converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
+import { daCidade, escolher, fraquezas, quadrantes, soCidade, type Achado } from "../lib/prospectar";
+import { varrer, converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
 const col = (html: string, robots: string | null = null): Coleta => ({ inicial: { url: "https://x.com.br/", html, ms: 300 }, extras: [], robots, sitemap: true });
 const st = (l: { id: string; status: string }[], id: string) => l.find((i) => i.id === id)?.status;
@@ -130,4 +131,29 @@ test("cliques: conta, para no teto e soma por mês e origem", () => {
   let c = { ...vazia(), links: [{ cod: "abcdefg", empresa: "A", origem: "Site", tel: "55", msg: "", criado: "" }] };
   c = contar(contar(c, "abcdefg", "2026-12-24")!, "abcdefg", "2026-12-24")!; assert.deepEqual(resumoMes(c, "A", "2026-12"), { total: 2, porDia: { "2026-12-24": 2 }, porOrigem: { Site: 2 } });
   assert.equal(contar(c, "xxxxxxx", "2026-12-24"), null); assert.equal(contar({ ...c, mes: { "2026-12": 600 } }, "abcdefg", "2026-12-24"), null); assert.ok(robo("WhatsApp/2.2") && !robo("Mozilla/5.0 (iPhone)")); assert.equal(mesAntes("2027-01"), "2026-12");
+});
+
+const ach = (id: string, p: Partial<Achado> = {}): Achado => ({ id, nome: id, endereco: "", cidade: "Barra Velha", url: "https://maps.google.com/?cid=1", tel: "(47) 90000-0000", link: "https://x.com.br", nota: 4.9, avaliacoes: 100, fotos: 10, horario: true, lat: -26.6, lng: -48.6, ...p });
+test("prospecção: as duas buscas separam quem não tem site de quem tem perfil fraco", () => {
+  const l = [ach("bom"), ach("sem", { link: "", avaliacoes: 80 }), ach("insta", { link: "https://www.instagram.com/x", avaliacoes: 200 }), ach("fraco", { avaliacoes: 2, horario: false }), ach("fora", { cidade: "Joinville", link: "" }), ach("mudo", { link: "", tel: "", avaliacoes: 900 }), ach("sem", { link: "", avaliacoes: 80 })];
+  assert.deepEqual(escolher(l, "site", "Barra Velha - SC", new Set()).lista.map((x) => x.id), ["insta", "sem", "mudo"]);
+  assert.deepEqual(escolher(l, "gmn", "Barra Velha", new Set()).lista.map((x) => x.id), ["fraco", "mudo"]);
+  assert.deepEqual(escolher(l, "site", "Barra Velha", new Set(["insta"])).lista.map((x) => x.id), ["sem", "mudo"]);
+  assert.equal(escolher(Array.from({ length: 50 }, (_, i) => ach(`e${i}`, { link: "" })), "site", "Barra Velha", new Set()).lista.length, 20);
+  const { endereco: _, ...n } = escolher(l, "gmn", "Barra Velha", new Set()).lista[0], [g] = juntarLeads([], [n], "2026-12-25");
+  assert.ok(leadValido(g)); assert.ok(g.falhas!.length > 1); assert.match(abordagem(g.nome, g.gancho), /concorrentes têm mais avaliações e falta o horário/);
+});
+test("prospecção: cidade com estado, bairro e perfil completo", () => {
+  for (const c of ["São Paulo, SP", "São Paulo - SP", "São Paulo/SP", "são paulo", "São Paulo SP"]) assert.equal(soCidade(c), "sao paulo");
+  assert.equal(daCidade([ach("a", { cidade: "São Paulo" })], "Moema").length, 1);
+  assert.deepEqual(fraquezas(ach("a"), 100), []);
+  assert.equal(quadrantes([ach("a"), ach("b", { lat: -26.7, lng: -48.7 })]).length, 4);
+});
+test("prospecção: segue as páginas do Google e só amplia por região quando faltam clientes", async () => {
+  const antes = globalThis.fetch; let n = 0; const corpos: any[] = [];
+  globalThis.fetch = (async (_u: unknown, o: RequestInit) => { corpos.push(JSON.parse(String(o.body))); const k = n++; return Response.json({ places: Array.from({ length: 20 }, (_, i) => ({ id: `p${k}-${i}`, location: { latitude: -26 - i / 100, longitude: -48 - k / 100 } })), nextPageToken: k < 2 ? `t${k}` : undefined }); }) as typeof fetch;
+  try {
+    assert.equal((await varrer("dentista", "Barra Velha", "k", () => false)).length, 60); assert.equal(n, 3); assert.equal(corpos[1].pageToken, "t0");
+    n = 0; corpos.length = 0; assert.equal((await varrer("dentista", "Barra Velha", "k", () => true)).length, 140); assert.equal(n, 7); assert.ok(corpos[6].locationRestriction.rectangle.low);
+  } finally { globalThis.fetch = antes; }
 });

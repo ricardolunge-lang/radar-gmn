@@ -1,4 +1,5 @@
 import type { Candidato, Concorrente, Perfil } from "./analise";
+import { daCidade, quadrantes, type Achado } from "./prospectar";
 const API = "https://places.googleapis.com/v1/";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function google(caminho: string, chave: string, campos: string, corpo?: unknown): Promise<any> {
@@ -70,3 +71,27 @@ export async function posicaoEm(id: string, termo: string, p: { lat: number; lng
   return (d.places ?? []).findIndex((x: any) => x.id === id) + 1;
 }
 export const posicaoDemo = (i: number) => [0, 18, 14, 16, 0, 15, 8, 5, 9, 17, 11, 4, 2, 6, 13, 14, 7, 3, 8, 19, 0, 16, 12, 15, 0][i];
+
+export function converterAchado(p: any): Achado {
+  const comp = (t: string) => p.addressComponents?.find((c: any) => c.types?.includes(t))?.longText ?? "";
+  return { id: p.id, nome: p.displayName?.text ?? "Sem nome", endereco: p.formattedAddress ?? "", cidade: comp("administrative_area_level_2") || comp("locality"), url: p.googleMapsUri ?? "", tel: p.nationalPhoneNumber ?? p.internationalPhoneNumber ?? "", link: p.websiteUri ?? "", nota: p.rating ?? null, avaliacoes: p.userRatingCount ?? 0, fotos: p.photos?.length ?? 0, horario: Boolean(p.regularOpeningHours), lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null };
+}
+/** Uma busca do Google: até 3 páginas de 20. Cada página é uma chamada cobrada (Text Search Enterprise, 1.000 grátis por mês). */
+async function paginas(consulta: string, chave: string, max: number, area?: unknown): Promise<Achado[]> {
+  const campos = "nextPageToken,places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.photos,places.regularOpeningHours,places.businessStatus,places.googleMapsUri";
+  const lista: Achado[] = []; let token = "";
+  for (let i = 0; i < max; i++) {
+    const d = await google("places:searchText", chave, campos, { textQuery: consulta, languageCode: "pt-BR", regionCode: "BR", pageSize: 20, includePureServiceAreaBusinesses: true, ...(area ? { locationRestriction: { rectangle: area } } : {}), ...(token ? { pageToken: token } : {}) });
+    lista.push(...(d.places ?? []).filter((p: any) => !p.businessStatus || p.businessStatus === "OPERATIONAL").map(converterAchado));
+    token = d.nextPageToken ?? ""; if (!token) break;
+  }
+  return lista;
+}
+/** Até 3 chamadas; se a cidade tiver mais empresas do que o Google mostra e faltar gente na lista, mais 4, uma por região. */
+export async function varrer(nicho: string, cidade: string, chave: string, faltam: (l: Achado[]) => boolean): Promise<Achado[]> {
+  const consulta = `${nicho} em ${cidade}`, r = await paginas(consulta, chave, 3);
+  if (r.length < 50 || !faltam(r)) return r;
+  const mais = await Promise.all(quadrantes(daCidade(r, cidade)).map((q) => paginas(consulta, chave, 1, q).catch((): Achado[] => [])));
+  return [...r, ...mais.flat()];
+}
+export const ACHADOS_DEMO: Achado[] = Array.from({ length: 30 }, (_, i) => ({ id: `demo-${i}`, nome: `Empresa ${i + 1} (demonstração)`, endereco: `Rua Exemplo, ${i + 1}, Barra Velha, SC`, cidade: "", url: "https://www.google.com/maps", tel: i % 7 ? `(47) 90000-00${String(i).padStart(2, "0")}` : "", link: ["", "https://instagram.com/exemplo", "https://exemplo.com.br"][i % 3], nota: i % 9 ? 3.6 + (i % 5) * 0.35 : null, avaliacoes: i % 9 ? i * 7 : 0, fotos: i % 11, horario: i % 4 > 0, lat: null, lng: null }));

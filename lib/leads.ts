@@ -1,7 +1,7 @@
 export const ETAPAS = { achado: "Achados", abordado: "Abordados", conversa: "Conversando", proposta: "Proposta", cliente: "Clientes", nao: "Não quis" } as const;
 export type Etapa = keyof typeof ETAPAS;
 export type Lead = { id: string; nome: string; nicho: string; url: string; tel: string; nota: number | null; avaliacoes: number; site: boolean | null; etapa: Etapa; prox: string; obs: string; criado: string; score?: number; falhas?: string[]; gancho?: string; lido?: string };
-export type LeadNovo = Pick<Lead, "id" | "nome" | "nicho" | "url" | "tel" | "nota" | "avaliacoes" | "site">;
+export type LeadNovo = Pick<Lead, "id" | "nome" | "nicho" | "url" | "tel" | "nota" | "avaliacoes" | "site"> & Partial<Pick<Lead, "falhas" | "gancho">>;
 /** Quanto mais o perfil precisa de ajuda, mais alto fica na lista. */
 export function chance(l: LeadNovo): { pontos: number; motivos: string[] } {
   const m: [number, string][] = [];

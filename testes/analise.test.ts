@@ -1,3 +1,4 @@
+import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -173,4 +174,16 @@ test("busca pela extensão: segue pelos bairros, tira fechadas e vizinhas, para 
   assert.deepEqual(termos, ["dentista em barra velha", "dentista em Centro, barra velha", "dentista em Itajuba, barra velha"]);
   assert.equal(r.lista.length, 20); assert.ok(r.lista.every((l) => l.site === false && l.falhas.length && !["ChIJ2", "ChIJ4", "ChIJ6"].includes(l.id)));
   await assert.rejects(varrerExtensao("x", "y", "gmn", new Set(), async () => { throw new Error("parou"); }, () => {}));
+});
+
+test("serper: lê lugares e avaliações, e o relatório parcial não inventa o que não leu", () => {
+  const T = Date.UTC(2026, 11, 25), l = lerLugares({ places: [{ title: "Quiro A", address: "R. X, 10 - Centro, Blumenau - SC, 89010-000", latitude: -26.9, longitude: -49, rating: 4.4, ratingCount: 12, type: "Quiroprático", types: ["Quiroprático"], phoneNumber: "(47) 9", website: "javascript:x", openingHours: { sexta: "08:00–18:00" }, placeId: "ChIJquiro" }, { title: "sem id" }] });
+  assert.equal(l.length, 1); assert.deepEqual([l[0].site, l[0].horario, paraAchado(l[0]).cidade, paraAchado(l[0]).fotos], ["", true, "Blumenau", null]);
+  const rec = lerAvaliacoes({ reviews: [{ rating: 5, isoDate: "2026-12-20T10:00:00Z", snippet: "ok", response: { snippet: "oi" } }, { rating: 1, isoDate: "2026-10-01T10:00:00Z", snippet: "ruim" }, { rating: 5 }] }, T);
+  assert.deepEqual(rec.map((r) => [r.dias, r.respondida]), [[4, true], [84, false]]);
+  const p = { ...PERFIL_DEMO, fotos: null, avaliacoes: 12 }, lei = { parcial: true as const, categorias: ["Quiroprático"], descricao: "", servicos: [], posts: [], fotos: 0, logo: true, feriado: null, hist: [], destaque: rec, recentes: rec, temas: [], atributos: 0, redes: null, conc: [] };
+  const v = completar(itensPerfil(p, []), lei, p).filter((i) => i.status !== "conferir").map((i) => i.id);
+  for (const k of ["descricao", "servicos", "postagens", "fotos", "fotos-conc", "capa", "secundarias", "feriados", "atributos", "redes-perfil"]) assert.ok(!v.includes(k), k);
+  for (const k of ["respostas", "negativas", "ritmo", "avaliacao-recente"]) assert.ok(v.includes(k), k);
+  assert.ok(!fatosDaLeitura(lei).some((f) => /postagem|foto/.test(f[1])));
 });

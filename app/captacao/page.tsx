@@ -13,6 +13,7 @@ const COLS = (Object.keys(ETAPAS) as Etapa[]).filter((e) => e !== "nao");
 const hoje = () => new Date().toLocaleDateString("sv-SE");
 const br = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 
+const LIGAR = "Sem a extensão, a busca precisa ser ligada uma vez.";
 export default function Captacao() {
   const { estado, quadro, mudar, msg, salvo, entrar } = usarQuadro();
   const leads = useMemo(() => quadro.leads ?? [], [quadro]);
@@ -34,7 +35,7 @@ export default function Captacao() {
     try {
       const ids = leads.map((l) => l.id);
       const r = temExtensao() ? await varrerExtensao(ramo.trim(), cidade.trim(), modo, new Set(ids), (t) => pedir<Lida[]>("buscar", { termo: t }), (n) => setEtapa(`Procurando clientes no Google… ${n} empresas vistas.`))
-        : await api<Prospeccao>("/api/prospectar", { cidade, nicho: ramo, modo, jaTem: ids }).catch((x: Error) => { throw new Error(/chave|faturamento/i.test(x.message) ? "Neste navegador a busca não funciona ainda. Use o Chrome do computador, com a extensão instalada." : x.message); });
+        : await api<Prospeccao>("/api/prospectar", { cidade, nicho: ramo, modo, jaTem: ids }).catch((x: Error) => { throw new Error(/chave|faturamento/i.test(x.message) ? LIGAR : x.message); });
       if (!r.lista.length) return setAviso(`Olhei ${r.vistos} empresas e nenhuma nova entrou nesta busca. Tente outro nicho, uma cidade vizinha ou o outro tipo de busca.`);
       setNicho(`${ramo.trim()} ${cidade.trim()}`.slice(0, 100)); setNovos(r.lista);
       setResumo(`${r.demo ? "Demonstração, sem dados reais. " : ""}${MODOS[r.modo]}. Olhei ${r.vistos} empresas${r.modo === "gmn" ? `; a do meio tem ${r.mediana} avaliações` : ""}.${r.lista.length < 20 ? " Não havia 20 que se encaixassem." : ""}`);
@@ -81,7 +82,7 @@ export default function Captacao() {
   const jaTem = new Set(leads.map((l) => l.id)), marcados = novos?.filter((n) => !fora.has(n.id)) ?? [];
   const cols: Etapa[] = perdidos ? [...COLS, "nao"] : COLS;
   return <main className="wrap quadro"><Menu aba="/captacao" />
-    {(msg || aviso) && <p className="aviso erro" role="alert">{msg || aviso}</p>}
+    {(msg || aviso) && <p className="aviso erro" role="alert">{msg || aviso}{aviso === LIGAR && <> <a href="/celular">Ligar agora</a></>}</p>}
     <form className="prospectar" onSubmit={(e) => { e.preventDefault(); prospectar(); }}>
       <fieldset><legend>O que procurar</legend>{(Object.keys(MODOS) as Modo[]).map((m) => <label key={m}><input type="radio" name="modo" checked={modo === m} onChange={() => setModo(m)} /><span>{MODOS[m]}</span></label>)}</fieldset>
       <div><label htmlFor="ra">Nicho</label><input id="ra" value={ramo} maxLength={80} required onChange={(e) => setRamo(e.target.value)} placeholder="ex: dentista" /></div>

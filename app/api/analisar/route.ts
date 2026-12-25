@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { ehDono } from "@/lib/dono";
+import { analisar as analisarSerper, chaveSerper } from "@/lib/serper";
 import { limite } from "@/lib/limite";
 import { ehRede, itensPerfil, type Resultado } from "@/lib/analise";
 import { completar, idValido, lerExterno } from "@/lib/externo";
@@ -9,10 +11,11 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const { id, site, externo } = (await req.json().catch(() => ({}))) as { id?: string; site?: string; externo?: unknown };
   const trava = externo ? limite(req, "extensao", 250, 500) : limite(req); if (trava) return trava;
-  const ext = externo ? lerExterno(externo) : null; // veio da extensão: não usa a chave do Google
+  let ext = externo ? lerExterno(externo) : null; // veio da extensão: não usa a chave do Google
   if (!ext && (externo || !idValido(id))) return NextResponse.json({ erro: "Escolha uma empresa." }, { status: 400 });
   const chave = process.env.GOOGLE_PLACES_API_KEY;
   try {
+    if (!ext) { const serper = await chaveSerper().catch(() => ""); if (serper && (await ehDono(req))) ext = await analisarSerper(id!, serper); }
     const perfil = ext ? ext.perfil : chave ? await detalhes(id!, chave) : PERFIL_DEMO;
     let alvo: string | null = null;
     if (typeof site === "string" && site.trim()) {

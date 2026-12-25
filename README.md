@@ -20,6 +20,7 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/quadro.ts e app/quadro → quadro privado; a primeira análise guardada vira o "antes"
 
 - lib/leads.ts e app/captacao → funil de captação (privado, no mesmo arquivo do quadro)
+- lib/serper.ts, app/celular e app/api/conexao → fonte de dados sem extensão (celular). A chave do Serper é colada pelo dono e fica no Blob privado; só o dono gasta consultas
 - lib/prospectar.ts e app/api/prospectar → busca por cidade e nicho em dois modos (sem site próprio, Google Meu Negócio fraco); pesos em fraquezas(). Usa a chave do Google, só com a senha: de 1 a 7 chamadas Text Search Enterprise por busca, 1.000 grátis por mês
 - lib/modelos.ts → textos prontos dos cartões
 - lib/precos.ts → sugestão de preço por porte e cidade; lib/proposta.ts e app/proposta → proposta (o documento abre em /proposta/ver)

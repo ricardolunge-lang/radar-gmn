@@ -38,7 +38,7 @@ export default function Analise() {
   const [levado, setLevado] = useState("");
   const externo = useRef<{ empresa: { id: string } } | null>(null); // última leitura da extensão
   const [etapa, setEtapa] = useState("");
-  const [ext, setExt] = useState<"sim" | "velha" | "nao" | "">("");
+  const [ext, setExt] = useState<"sim" | "velha" | "nao" | "celular" | "">("");
   const [demandas, setDemandas] = useState<Demanda[]>([]);
   const [dem, setDem] = useState("");
   const [captado, setCaptado] = useState("");
@@ -47,6 +47,7 @@ export default function Analise() {
   useEffect(() => {
     try { const m = localStorage.getItem("marca"); if (m) setMarca({ ...PADRAO, ...JSON.parse(m) }); } catch { /* sem armazenamento */ }
     setExt(temExtensao() ? "sim" : extensaoVelha() ? "velha" : "nao");
+    if (!temExtensao()) api<{ ligado: boolean }>("/api/conexao").then((x) => { if (x.ligado) setExt("celular"); }).catch(() => {}); // sem senha ou sem conexão: segue o aviso
     const q = new URLSearchParams(location.search), id = q.get("id"), b = q.get("busca");
     if (id && /^[\w-]{3,300}$/.test(id)) analisar(id); else if (b) { setBusca(b); achar(b); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,7 +95,7 @@ export default function Analise() {
         const lidas = await pedir<number[]>("posicoes", { id, termo: termo.trim(), pontos: terra.map((i) => pts[i]) }, setEtapa), pos: number[] = Array(pts.length).fill(0);
         terra.forEach((i, k) => { pos[i] = lidas[k]; });
         setGrade({ termo: termo.trim(), espaco, data: new Date().toLocaleDateString("sv-SE"), pos, ...extra });
-      } else setGrade({ ...(await api<Grade>("/api/posicao", { id, termo, lat, lng, espaco })), ...extra });
+      } else setGrade({ ...(await api<Grade>("/api/posicao", { id, termo, lat, lng, espaco, pular: agua })), ...extra });
     }
     catch (x) { setErro((x as Error).message); } finally { setMedindo(false); setEtapa(""); }
   }
@@ -145,7 +146,8 @@ export default function Analise() {
       </form>
       <div aria-live="polite" className="nao-imprime">
         {fase === "analisando" && <p className="aviso">{etapa || "Lendo o perfil, o site e os concorrentes…"}{ext === "sim" && " Uma aba do Google abre e fecha sozinha. Não precisa mexer nela."}</p>}
-        {(ext === "nao" || ext === "velha") && !res && <p className="aviso">{ext === "velha" ? "Sua extensão é a versão antiga, que não lê tudo." : "Neste navegador a leitura é parcial."} <a href="/extensao">{ext === "velha" ? "Atualize a extensão" : "Instale a extensão"}</a> para ler o perfil inteiro sozinho.</p>}
+        {(ext === "nao" || ext === "velha") && !res && <p className="aviso">{ext === "velha" ? "Sua extensão é a versão antiga, que não lê tudo." : "Neste navegador a leitura é parcial."} <a href="/extensao">{ext === "velha" ? "Atualize a extensão" : "Instale a extensão"}</a> para ler o perfil inteiro sozinho. No celular, <a href="/celular">ligue aqui</a>.</p>}
+        {ext === "celular" && res?.leitura?.parcial && <p className="aviso">Relatório do celular: traz nota, avaliações, respostas, site e concorrentes. Descrição, serviços, fotos e postagens saem no computador, com a extensão.</p>}
         {erro && <p className="aviso erro">{erro}</p>}
         {lista && !lista.length && <p className="aviso">Não achei essa empresa. Tente o nome completo com a cidade.</p>}
       </div>

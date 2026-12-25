@@ -5,7 +5,7 @@ import type { Lida } from "./ponte";
 export const MODOS = { site: "Sem site próprio", gmn: "Google Meu Negócio fraco" } as const;
 export type Modo = keyof typeof MODOS;
 export const QUANTOS = 20;
-export type Achado = { id: string; nome: string; endereco: string; cidade: string; url: string; tel: string; link: string; nota: number | null; avaliacoes: number; fotos: number; horario: boolean; lat: number | null; lng: number | null };
+export type Achado = { id: string; nome: string; endereco: string; cidade: string; url: string; tel: string; link: string; nota: number | null; avaliacoes: number; fotos: number | null; horario: boolean; lat: number | null; lng: number | null };
 export type Prospecto = LeadNovo & { endereco: string; falhas: string[]; gancho: string };
 export type Prospeccao = { demo: boolean; modo: Modo; vistos: number; mediana: number; lista: Prospecto[] };
 
@@ -32,7 +32,7 @@ export function fraquezas(a: Achado, med: number): Ponto[] {
   if (a.nota !== null && a.nota < 4.5) p.push([a.nota < 4 ? 3 : 2, `Nota ${num(a.nota)}`, "a nota pode subir"]);
   if (!a.horario) p.push([2, "Sem horário de funcionamento", "falta o horário de funcionamento"]);
   if (!a.tel) p.push([2, "Sem telefone", "falta o telefone"]);
-  if (a.fotos < 5) p.push([a.fotos ? 1 : 3, a.fotos ? `Só ${a.fotos} ${a.fotos === 1 ? "foto" : "fotos"}` : "Nenhuma foto", "há poucas fotos"]);
+  if (a.fotos !== null && a.fotos < 5) p.push([a.fotos ? 1 : 3, a.fotos ? `Só ${a.fotos} ${a.fotos === 1 ? "foto" : "fotos"}` : "Nenhuma foto", "há poucas fotos"]);
   return p;
 }
 const soma = (p: Ponto[]) => p.reduce((s, x) => s + x[0], 0);

@@ -3,6 +3,7 @@ import { EXTRA } from "./textos";
 /** Dados lidos pela extensão. Chegam pelo navegador, então são conferidos campo a campo. */
 export type Aval = { dias: number; estrelas: number; respondida: boolean; texto?: string };
 export type Leitura = {
+  parcial?: true; // lida sem a extensão: só perfil básico, avaliações e concorrentes
   categorias: string[]; descricao: string; servicos: [string, string][]; posts: { dias: number; texto: string }[]; fotos: number; logo: boolean; feriado: boolean | null; hist: number[];
   destaque: Aval[]; recentes: Aval[] | null; temas: [string, number][]; atributos: number; redes: string[] | null; conc: { nome: string; fotos: number; categorias: string[]; avaliacoes: number }[];
 };
@@ -62,7 +63,7 @@ export function completar(itens: Item[], l: Leitura, p: Perfil): Item[] {
   m.set("secundarias", l.categorias.length > 1 ? ["ok", `Categorias: ${l.categorias.join(", ")}.`] : ["ruim", `Só a categoria principal: ${l.categorias[0] ?? "nenhuma"}.`]);
   const falta = categoriasQueFaltam(l); if (l.conc.length >= 5) m.set("categorias-conc", falta.length ? ["parcial", `Concorrentes da mesma busca usam: ${falta.join(", ")}.`, `Avaliar se a empresa faz esses serviços e, se fizer, adicionar: ${falta.join(", ")}.`] : ["ok", "Usa as categorias mais comuns entre os concorrentes."]);
   const b = base(l); if (b.length) { const r = b.filter((x) => x.respondida).length; m.set("respostas", [t(r / b.length, 0.9, 0.5), `${r} de ${b.length} avaliações ${l.recentes?.length ? "mais recentes" : "em destaque"} têm resposta.`]); }
-  const c = criticas(l), sem = c.filter((x) => !x.respondida); if (c.length) m.set("negativas", sem.length ? ["ruim", `${s(sem.length, "crítica sem resposta", "críticas sem resposta")} entre as avaliações em destaque: "${(sem[0].texto ?? "").slice(0, 120)}${(sem[0].texto ?? "").length > 120 ? "…" : ""}"`] : ["ok", "As críticas em destaque foram respondidas."]);
+  const c = criticas(l), sem = c.filter((x) => !x.respondida); if (c.length) m.set("negativas", sem.length ? ["ruim", `${s(sem.length, "crítica sem resposta", "críticas sem resposta")} entre as avaliações ${l.parcial ? "mais recentes" : "em destaque"}: "${(sem[0].texto ?? "").slice(0, 120)}${(sem[0].texto ?? "").length > 120 ? "…" : ""}"`] : ["ok", `As críticas ${l.parcial ? "mais recentes" : "em destaque"} foram respondidas.`]);
   const ult = Math.min(...[...(l.recentes ?? []), ...l.destaque].map((x) => x.dias)), n90 = novas90(l);
   if (Number.isFinite(ult)) m.set("avaliacao-recente", [ult <= 30 ? "ok" : ult <= 90 ? "parcial" : "ruim", `Última avaliação lida há ${s(ult, "dia", "dias")}.`]);
   if (n90 !== null) m.set("ritmo", [t(n90, 9, 3), `${n90 === l.recentes!.length && n90 < p.avaliacoes ? `Pelo menos ${n90}` : n90} avaliações novas nos últimos 3 meses.`]);
@@ -71,6 +72,7 @@ export function completar(itens: Item[], l: Leitura, p: Perfil): Item[] {
   if (l.redes) m.set("redes-perfil", l.redes.length ? ["ok", `Ligadas: ${l.redes.join(", ")}.`] : ["ruim", "Nenhuma rede social aparece ligada ao perfil na Busca."]);
   if (l.feriado !== null) m.set("feriados", [l.feriado ? "ok" : "ruim", l.feriado ? "O próximo feriado tem horário informado." : "O Google avisa que o feriado pode mudar o horário, porque ninguém confirmou."]);
   m.set("atributos", [t(l.atributos, 6, 1), l.atributos ? `${s(l.atributos, "informação extra marcada", "informações extras marcadas")}, como pagamento e acesso.` : "Nenhuma informação extra, como formas de pagamento e acesso."]);
+  if (l.parcial) { for (const k of ["descricao", "servicos", "servicos-texto", "postagens", "fotos-conc", "capa", "redes-perfil", "feriados", "atributos"]) m.delete(k); if (l.categorias.length < 2) { m.delete("secundarias"); m.delete("categorias-conc"); } }
   const feitos = itens.map((i) => { const x = m.get(i.id); return x ? { ...i, status: x[0], achado: x[1], acao: x[2] ?? i.acao, manual: false } : i; }), ja = new Set(itens.map((i) => i.id));
   for (const [id, x] of m) if (!ja.has(id) && EXTRA[id]) { const { fazer, ...e } = EXTRA[id]; feitos.push({ id, ...e, status: x[0], achado: x[1], acao: x[2] ?? fazer }); }
   return feitos;
@@ -79,7 +81,8 @@ export function completar(itens: Item[], l: Leitura, p: Perfil): Item[] {
 export function fatosDaLeitura(l: Leitura): [string, string][] {
   const f: [string, string][] = [], b = base(l), sem = b.filter((x) => !x.respondida).length, n90 = novas90(l), cr = criticas(l).filter((x) => !x.respondida).length;
   if (b.length >= 3 && sem) f.push([`${sem} de ${b.length}`, `avaliações ${l.recentes?.length ? "mais recentes" : "em destaque"} estão sem resposta`]);
-  if (cr) f.push([String(cr), cr === 1 ? "crítica em destaque sem resposta da empresa" : "críticas em destaque sem resposta da empresa"]);
+  if (cr) f.push([String(cr), cr === 1 ? `crítica ${l.parcial ? "recente" : "em destaque"} sem resposta da empresa` : `críticas ${l.parcial ? "recentes" : "em destaque"} sem resposta da empresa`]);
+  if (l.parcial) { if (n90 !== null && n90 < 9) f.push([String(n90), n90 === 1 ? "avaliação nova nos últimos 3 meses" : "avaliações novas nos últimos 3 meses"]); return f; }
   if (!l.posts.length) f.push(["Nenhuma", "postagem no perfil"]); else if (l.posts[0].dias > 30) f.push([`${l.posts[0].dias} dias`, "sem postagem nova no perfil"]);
   if (n90 !== null && n90 < 9) f.push([String(n90), n90 === 1 ? "avaliação nova nos últimos 3 meses" : "avaliações novas nos últimos 3 meses"]);
   const med = l.conc.length >= 5 ? mediana(l.conc.map((x) => x.fotos)) : null; if (med !== null && l.fotos < med) f.push([String(l.fotos), `${l.fotos === 1 ? "foto" : "fotos"} no perfil, enquanto o concorrente do meio da lista tem ${med}`]);

@@ -33,11 +33,11 @@ function Lido({ l }: { l: NonNullable<Resultado["leitura"]> }) {
   const cr = l.destaque.filter((r) => r.estrelas <= 3);
   return <section className="lido"><h2>O que foi lido no perfil</h2><dl>
     <dt>Categorias</dt><dd>{l.categorias.join(", ") || "Nenhuma"}</dd>
-    <dt>Descrição</dt><dd>{l.descricao || "Não tem"}</dd>
+    {!l.parcial && <><dt>Descrição</dt><dd>{l.descricao || "Não tem"}</dd>
     <dt>Serviços</dt><dd>{l.servicos.map((s) => s[0]).join(", ") || "Nenhum"}</dd>
-    <dt>Postagens</dt><dd>{l.posts.length ? l.posts.slice(0, 3).map((p, i) => <span key={i}>{p.texto || "Sem texto"} ({ha(p.dias)})</span>) : "Nenhuma"}</dd>
+    <dt>Postagens</dt><dd>{l.posts.length ? l.posts.slice(0, 3).map((p, i) => <span key={i}>{p.texto || "Sem texto"} ({ha(p.dias)})</span>) : "Nenhuma"}</dd></>}
     {l.temas.length > 0 && <><dt>Mais citado nas avaliações</dt><dd>{l.temas.map((t) => `${t[0]} (${t[1]})`).join(", ")}</dd></>}
     {l.hist.length === 5 && <><dt>Estrelas</dt><dd>{[5, 4, 3, 2, 1].map((e) => `${e}: ${l.hist[e - 1]}`).join(", ")}</dd></>}
-    {cr.length > 0 && <><dt>Críticas em destaque</dt><dd>{cr.map((r, i) => <span key={i}>{r.estrelas} {r.estrelas === 1 ? "estrela" : "estrelas"}, {ha(r.dias)}, {r.respondida ? "respondida" : "sem resposta"}: {r.texto || "sem texto"}</span>)}</dd></>}
+    {cr.length > 0 && <><dt>{l.parcial ? "Críticas recentes" : "Críticas em destaque"}</dt><dd>{cr.map((r, i) => <span key={i}>{r.estrelas} {r.estrelas === 1 ? "estrela" : "estrelas"}, {ha(r.dias)}, {r.respondida ? "respondida" : "sem resposta"}: {r.texto || "sem texto"}</span>)}</dd></>}
   </dl></section>;
 }

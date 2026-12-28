@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import { doRamo, outrasBuscas, termoDoCliente } from "../lib/termos";
 import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
-import { contatoDe, montarPrevia, previaValida, ramoDe } from "../lib/previa";
+import { ALBUM, completa, contatoDe, ESTILOS, montarPrevia, partirTitulo, previaValida, ramoDe } from "../lib/previa";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
@@ -237,9 +238,14 @@ test("prévia do site: ramo, dados do link e contato", () => {
   assert.equal(foto("Zé", "", "barbearia barra velha"), "barbearia");
   assert.equal(foto("Fulano"), "");
   const p = montarPrevia({ nome: "Zonta Imóveis", endereco: "R. Lourival Galdino de Borba, 89 - Centro, Barra Velha - SC, 88390-000", tel: "(47) 3457-1788", nota: 5, avaliacoes: 1, url: "https://evil.example/", opinioes: [{ estrelas: 5, texto: "Atendimento muito bom, recomendo a todos." }, { estrelas: 2, texto: "Não gostei nem um pouco do atendimento." }] });
-  assert.equal(p.titulo, "Seu próximo endereço em Barra Velha"); assert.equal(p.url, ""); assert.equal(p.opinioes.length, 1); assert.ok(previaValida(p));
+  assert.ok(p.titulo.endsWith(" em Barra Velha")); assert.equal(partirTitulo(p.titulo, p.cidade)[1], "em Barra Velha"); assert.equal(p.url, ""); assert.equal(p.opinioes.length, 1); assert.ok(previaValida(p));
   assert.ok(previaValida(montarPrevia({ nome: "x".repeat(400), tel: null, nota: null, avaliacoes: 0, descricao: "palavra ".repeat(300), servicos: Array(20).fill(0).map((_, i) => `${i} ${"s".repeat(200)}`) })));
   assert.ok(!previaValida({ ...p, url: "javascript:alert(1)" })); assert.ok(!previaValida({ ...p, foto: "../x" })); assert.ok(!previaValida({ ...p, cor: "toString" }));
+  // cada empresa tem um visual fixo, empresas do mesmo ramo variam e link antigo, sem estilo, ainda abre
+  const de = (nome: string) => montarPrevia({ nome, tel: null, nota: null, avaliacoes: 0 }), nomes = Array.from({ length: 30 }, (_, i) => `Imobiliária ${i}`);
+  assert.deepEqual(de("Zonta Imóveis"), de("Zonta Imóveis")); assert.equal(new Set(nomes.map((n) => de(n).estilo)).size, 3); assert.ok(new Set(nomes.map((n) => { const x = de(n); return [x.estilo, x.cor, x.titulo, x.capa].join(); })).size >= 12);
+  const { estilo: _e, capa: _c, frase: _f, ...antigo } = p; assert.ok(previaValida({ ...antigo, letra: "elegante" })); assert.ok(completa(antigo).estilo in ESTILOS); assert.ok(!previaValida({ ...p, estilo: "x" })); assert.ok(!previaValida({ ...p, capa: 9 }));
+  for (const f of Object.values(ALBUM).flat()) assert.ok(existsSync(`public/previa/${f}.webp`), f);
   assert.equal(contatoDe("(47) 99677-9943").href, "https://wa.me/5547996779943"); assert.equal(contatoDe("+55 47 99677-9943").tipo, "zap"); assert.equal(contatoDe("(47) 3457-1788").tipo, "fone"); assert.equal(contatoDe("").tipo, "");
 });
 

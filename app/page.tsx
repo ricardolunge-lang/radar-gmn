@@ -7,17 +7,23 @@ import type { Grade } from "@/lib/grade";
 import { codificar, montarDados } from "@/lib/link";
 import { juntarLeads, linkZap } from "@/lib/leads";
 import { extensaoVelha, pedir, temExtensao, type Lida } from "@/lib/ponte";
-import { pontos } from "@/lib/grade";
+import { aproveitar, pontos, termoDeBusca } from "@/lib/grade";
 import { pontosNaAgua } from "@/lib/mapa";
 import { juntar, type Empresa } from "@/lib/quadro";
 import { dataBr } from "@/componentes/antesdepois";
-import { GradeVista, Legenda } from "@/componentes/grade";
+import { GradeVista, Legenda, Regioes } from "@/componentes/grade";
 import { Menu } from "@/componentes/menu";
 import { RelatorioCliente } from "@/componentes/cliente";
 import { RelatorioTrabalho } from "@/componentes/trabalho";
 import "@/componentes/analise.css";
 
 type Marca = { nome: string; contato: string; logo: string };
+/** Últimas medições feitas neste aparelho, por empresa. */
+const lerMedidas = (): Record<string, Grade> => { try { return JSON.parse(localStorage.getItem("posicoes") ?? "{}") ?? {}; } catch { return {}; } };
+function guardarMedida(id: string, g: Grade) {
+  const { [id]: _, ...resto } = lerMedidas();
+  try { localStorage.setItem("posicoes", JSON.stringify(Object.fromEntries([...Object.entries(resto).slice(-59), [id, g]]))); } catch { /* sem armazenamento */ }
+}
 const PADRAO: Marca = { nome: "Braza Labz", contato: "", logo: "" };
 export default function Analise() {
   const [busca, setBusca] = useState("");
@@ -34,6 +40,8 @@ export default function Analise() {
   const [termo, setTermo] = useState("");
   const [espaco, setEspaco] = useState(1);
   const [medindo, setMedindo] = useState(false);
+  const [ponto, setPonto] = useState(""), [erroPos, setErroPos] = useState("");
+  const medicao = useRef(0), naTela = useRef(""); // a medição que vale e a empresa aberta: resultado atrasado de outra empresa não entra
   const [salva, setSalva] = useState<Empresa | null>(null); // a mesma empresa no quadro, se houver
   const [levado, setLevado] = useState("");
   const externo = useRef<{ empresa: { id: string } } | null>(null); // última leitura da extensão
@@ -49,7 +57,7 @@ export default function Analise() {
     setExt(temExtensao() ? "sim" : extensaoVelha() ? "velha" : "nao");
     if (!temExtensao()) api<{ ligado: boolean }>("/api/conexao").then((x) => { if (x.ligado) setExt("celular"); }).catch(() => {}); // sem senha ou sem conexão: segue o aviso
     const q = new URLSearchParams(location.search), id = q.get("id"), b = q.get("busca");
-    if (id && /^[\w-]{3,300}$/.test(id)) analisar(id); else if (b) { setBusca(b); achar(b); }
+    if (id && /^[\w-]{3,300}$/.test(id)) analisar(id, undefined, q.get("termo") ?? ""); else if (b) { setBusca(b); achar(b); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   function salvarMarca(m: Marca) { setMarca(m); try { localStorage.setItem("marca", JSON.stringify(m)); } catch { /* sem armazenamento */ } }
@@ -61,7 +69,7 @@ export default function Analise() {
       if (l.length === 1) await analisar(l[0].id); else setLista(l);
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
-  async function analisar(id: string, siteManual?: string) {
+  async function analisar(id: string, siteManual?: string, nicho = "") {
     setErro(""); setAviso(""); setFase("analisando");
     try {
       // sem estar liberado no quadro, a análise segue igual, só sem histórico
@@ -70,7 +78,14 @@ export default function Analise() {
       if (temExtensao() && !(siteManual && externo.current?.empresa.id === id)) { setEtapa("Abrindo o perfil…"); externo.current = await pedir("analisar", { id }, setEtapa); setEtapa("Analisando o site…"); }
       const r = await api<Resultado>("/api/analisar", { id, externo: externo.current?.empresa.id === id ? externo.current : undefined, site: siteManual ?? (emp?.site || undefined) });
       setItens(r.itens);
-      if (res?.perfil.id !== r.perfil.id) { setGrade(null); const g = emp?.agora.grade; setTermo(g?.termo ?? r.perfil.categoria.toLowerCase()); setEspaco(g?.espaco ?? 1); }
+      if (naTela.current !== r.perfil.id) {
+        naTela.current = r.perfil.id; medicao.current++; setMedindo(false); setErroPos("");
+        const g = emp?.agora.grade, t = g?.termo ?? (termoDeBusca(nicho.slice(0, 200), r.perfil.cidade) || r.perfil.categoria.toLowerCase()).slice(0, 100), km = g?.espaco ?? 1;
+        const pronta = r.demo ? null : aproveitar([g, lerMedidas()[r.perfil.id]], t, km);
+        setTermo(t); setEspaco(km); setGrade(pronta);
+        // sozinho só com a extensão ou o Serper do dono (é quando há leitura): visitante sem eles não gasta a cota do Google
+        if (!pronta && t && r.perfil.lat !== null && (r.leitura || r.demo)) medir(r, t, km);
+      }
       setSalva(emp); setLevado(""); setCaptado(""); setRes(r); setLista(null); setSite("");
       setTimeout(() => topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); setEtapa(""); }
@@ -85,19 +100,22 @@ export default function Analise() {
     const escolhida = demandas.find((x) => x.id === dem), d = montarDados(res, itens, marca, grade, null, escolhida);
     return salva && salva.antes.data !== d.data ? montarDados(res, itens, marca, grade ?? salva.agora.grade, salva.antes, escolhida) : d;
   }, [res, itens, marca, grade, salva, demandas, dem]);
-  async function medir(e: React.FormEvent) {
-    e.preventDefault(); setMedindo(true); setErro("");
+  async function medir(r: Resultado, busca: string, km: number) {
+    const vez = ++medicao.current, vale = () => vez === medicao.current, t = busca.trim();
+    setMedindo(true); setErroPos(""); setPonto("");
     try {
-      const { id, lat, lng } = res!.perfil;
-      const pts = pontos(lat!, lng!, espaco), agua = (await pontosNaAgua(pts).catch(() => [])).filter((i) => i !== 12), terra = pts.flatMap((_, i) => (agua.includes(i) ? [] : [i])); // a empresa sempre conta
+      const { id, lat, lng } = r.perfil;
+      const pts = pontos(lat!, lng!, km), agua = (await pontosNaAgua(pts).catch(() => [])).filter((i) => i !== 12), terra = pts.flatMap((_, i) => (agua.includes(i) ? [] : [i])); // a empresa sempre conta
       const extra = { lat: lat!, lng: lng!, ...(agua.length ? { agua } : {}) };
+      let g: Grade;
       if (temExtensao()) {
-        const lidas = await pedir<number[]>("posicoes", { id, termo: termo.trim(), pontos: terra.map((i) => pts[i]) }, setEtapa), pos: number[] = Array(pts.length).fill(0);
+        const lidas = await pedir<number[]>("posicoes", { id, termo: t, pontos: terra.map((i) => pts[i]) }, (x) => { if (vale()) setPonto(x); }), pos: number[] = Array(pts.length).fill(0);
         terra.forEach((i, k) => { pos[i] = lidas[k]; });
-        setGrade({ termo: termo.trim(), espaco, data: new Date().toLocaleDateString("sv-SE"), pos, ...extra });
-      } else setGrade({ ...(await api<Grade>("/api/posicao", { id, termo, lat, lng, espaco, pular: agua })), ...extra });
-    }
-    catch (x) { setErro((x as Error).message); } finally { setMedindo(false); setEtapa(""); }
+        g = { termo: t, espaco: km, data: new Date().toLocaleDateString("sv-SE"), pos, ...extra };
+      } else g = { ...(await api<Grade>("/api/posicao", { id, termo: t, lat, lng, espaco: km, pular: agua })), ...extra };
+      if (!r.demo) guardarMedida(id, g);
+      if (vale()) setGrade(g);
+    } catch (x) { if (vale()) setErroPos((x as Error).message); } finally { if (vale()) { setMedindo(false); setPonto(""); } }
   }
   async function captar() {
     setCaptado("Salvando…");
@@ -163,20 +181,26 @@ export default function Analise() {
               <button type="button" aria-pressed={modo === "trabalho"} onClick={() => setModo("trabalho")}>Para trabalhar</button>
               <button type="button" aria-pressed={modo === "cliente"} onClick={() => setModo("cliente")}>Para o cliente</button>
             </div>
-            <button type="button" onClick={pdf}>Salvar em PDF</button>
+            <button type="button" onClick={pdf} disabled={medindo}>Salvar em PDF</button>
           </div>
-          {res.perfil.lat !== null && <form className="linha" onSubmit={medir}>
+          {res.perfil.lat !== null && <form className="linha" onSubmit={(e) => { e.preventDefault(); medir(res, termo, espaco); }}>
             <div className="cresce"><label htmlFor="t">Posição na cidade: o que o cliente pesquisa</label><input id="t" value={termo} maxLength={100} onChange={(e) => setTermo(e.target.value)} placeholder="ex: clínica de estética" required /></div>
             <div className="curto"><label htmlFor="e">Um ponto a cada</label><select id="e" value={espaco} onChange={(e) => setEspaco(Number(e.target.value))}><option value={0.5}>500 metros</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={3}>3 km</option></select></div>
-            <button className="btn ghost" disabled={medindo}>{medindo ? etapa || "Medindo os pontos…" : "Ver posições"}</button>
+            <button className="btn ghost" disabled={medindo}>{medindo ? "Medindo…" : grade ? "Medir de novo" : "Ver posições"}</button>
           </form>}
-          {modo === "trabalho" && <div className="linha envio"><button type="button" onClick={levar} disabled={levado === "Salvando…"}>{salva ? "Atualizar no meu quadro" : "Levar para o meu quadro"}</button><button type="button" className="btn ghost" onClick={captar} disabled={captado === "Salvando…"}>Guardar em Captação</button>
+          <div aria-live="polite">
+            {medindo && <p className="aviso">{ponto || "Medindo as posições por região…"} O mapa entra no relatório sozinho, e aí os botões de enviar e salvar são liberados.{ext === "sim" && " As abas do Google fecham sozinhas."}</p>}
+            {erroPos && <p className="aviso erro">As posições por região não saíram. {erroPos}</p>}
+            {res.perfil.lat === null && <p className="aviso">O Google não informou a localização desta empresa, então não dá para medir as posições por região.</p>}
+            {!medindo && !grade && !erroPos && res.perfil.lat !== null && !res.leitura && !res.demo && <p className="dica">As posições por região saem sozinhas com a <a href="/extensao">extensão</a> ou, no celular, depois de <a href="/celular">ligar aqui</a>.</p>}
+          </div>
+          {modo === "trabalho" && <div className="linha envio"><button type="button" onClick={levar} disabled={medindo || levado === "Salvando…"}>{salva ? "Atualizar no meu quadro" : "Levar para o meu quadro"}</button><button type="button" className="btn ghost" onClick={captar} disabled={captado === "Salvando…"}>Guardar em Captação</button>
             <p className="dica" aria-live="polite">{captado === "ok" ? <>Guardada. <a href="/captacao">Abrir a captação</a>. </> : captado === "senha" ? <><a href="/captacao" target="_blank">Entre na captação</a> uma vez neste aparelho e tente de novo. </> : captado && `${captado} `}{levado === "ok" ? <>Pronto. <a href={`/quadro?id=${encodeURIComponent(res.perfil.id)}`}>Abrir o quadro</a></> : levado === "senha" ? <><a href="/quadro" target="_blank">Entre no quadro</a> uma vez neste aparelho e tente de novo.</> : levado || (salva ? `No quadro desde ${dataBr(salva.antes.data)}.` : "Cada problema vira um cartão com o passo a passo.")}</p></div>}
           {modo === "cliente" && <>
             <div className="linha envio">
-              <button type="button" onClick={whats}>Enviar pelo WhatsApp</button>
-              <button type="button" className="btn ghost" onClick={copiar}>Copiar link</button>
-              <button type="button" className="btn ghost" onClick={abrir}>Abrir relatório</button>
+              <button type="button" onClick={whats} disabled={medindo}>Enviar pelo WhatsApp</button>
+              <button type="button" className="btn ghost" onClick={copiar} disabled={medindo}>Copiar link</button>
+              <button type="button" className="btn ghost" onClick={abrir} disabled={medindo}>Abrir relatório</button>
               <a className="btn ghost" target="_blank" href={`/proposta?id=${encodeURIComponent(res.perfil.id)}`}>Fazer proposta</a>
             </div>
             <p className="dica" aria-live="polite">{aviso || "O WhatsApp abre com a mensagem pronta. Você confere e envia."}</p></>}
@@ -193,7 +217,7 @@ export default function Analise() {
             <label className="btn ghost arquivo">{marca.logo ? "Trocar logo" : "Pôr logo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => logo(e.target.files?.[0])} /></label>
           </div>}
         </section>
-        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} grade={grade && <section><h2>Onde a empresa aparece na cidade</h2><p className="apoio">Medição aproximada, muda conforme a pessoa e o horário.</p><GradeVista g={grade} /><Legenda /></section>} />}
+        {modo === "cliente" ? <RelatorioCliente d={dados!} logo={marca.logo} /> : <RelatorioTrabalho res={res} itens={itens} grade={grade && <section><h2>Onde a empresa aparece na cidade</h2><p className="apoio">Medição aproximada, de {dataBr(grade.data)}. Muda conforme a pessoa e o horário.</p><GradeVista g={grade} /><Legenda /><Regioes g={grade} /></section>} />}
       </div>}
     </main>
   );

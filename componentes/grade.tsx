@@ -1,4 +1,4 @@
-import { explicarGrade, faixaPos, LADO, pontos, type Grade } from "@/lib/grade";
+import { explicarGrade, faixaPos, LADO, pontos, regioes, type Grade } from "@/lib/grade";
 import { recorte } from "@/lib/mapa";
 export function GradeVista({ g, titulo }: { g: Grade; titulo?: string }) {
   const meio = (LADO * LADO - 1) / 2, km = String(g.espaco).replace(".", ","), frase = explicarGrade(g);
@@ -17,3 +17,6 @@ export function GradeVista({ g, titulo }: { g: Grade; titulo?: string }) {
   </figure>;
 }
 export const Legenda = () => <div className="legenda"><span><i className="pt topo" />1º ao 3º, ótimo</span><span><i className="pt meio" />4º ao 10º, dá para melhorar</span><span><i className="pt baixo" />11º ao 20º, pouca gente vê</span><span><i className="pt fora" />fora dos 20</span></div>;
+/** O mapa em palavras, região por região. */
+export const Regioes = ({ g }: { g: Grade }) => <table className="regioes"><thead><tr><th>Região</th><th>Melhor posição</th><th>Pontos entre os 3 primeiros</th></tr></thead><tbody>
+  {regioes(g).map((r) => <tr key={r.nome}><td>{r.nome}</td><td>{r.melhor ? `${r.melhor}º` : "Fora dos 20"}</td><td>{r.top3} de {r.total}</td></tr>)}</tbody></table>;

@@ -16,7 +16,7 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/link.ts → link do cliente (os dados vão no próprio link, nada fica guardado)
 
 - lib/passos.ts → passo a passo dos cartões do quadro
-- lib/grade.ts → posição em 25 pontos da cidade
+- lib/grade.ts → posição em 25 pontos da cidade e resumo por região. Sai sozinha ao abrir a empresa quando há extensão ou Serper (até 75 consultas); a mesma medição vale por 7 dias no aparelho
 - lib/quadro.ts e app/quadro → quadro privado; a primeira análise guardada vira o "antes"
 
 - lib/leads.ts e app/captacao → funil de captação (privado, no mesmo arquivo do quadro)

@@ -3,7 +3,7 @@ import { itensDoCliente, type DadosCliente } from "@/lib/link";
 import { resumoGrade } from "@/lib/grade";
 import { DEPOIS } from "@/lib/textos";
 import { LISTA } from "./capa";
-import { GradeVista, Legenda } from "./grade";
+import { GradeVista, Legenda, Regioes } from "./grade";
 export const dataBr = (d: string) => d.split("-").reverse().join("/");
 
 /** Só compara posições medidas em dias diferentes, com a mesma busca e a mesma distância. */
@@ -29,12 +29,12 @@ export function AntesDepois({ d }: { d: DadosCliente }) {
   return <section><h2>Antes e depois</h2><p className="apoio">Comparação entre a análise de {dataBr(a.data)} e a de {dataBr(d.data)}.</p>
     <table className="evolucao"><thead><tr><th>O que medimos</th><th>Antes</th><th>Agora</th></tr></thead><tbody>{linhas.map((l) => <tr key={l[0]}><td>{l[0]}</td><td>{l[1]}</td><td><b>{l[2]}</b></td></tr>)}</tbody></table>
     {mudou.length > 0 && <div className="certo"><h3>O que foi corrigido</h3><ul className="bons">{mudou.map((i) => <li key={i.id}>{i.bom}</li>)}</ul></div>}
-    {g && <><h3 className="sub">Posição na busca "{g[1].termo}"</h3><div className="grades"><GradeVista g={g[0]} titulo={`Antes, em ${dataBr(g[0].data)}`} /><GradeVista g={g[1]} titulo={`Agora, em ${dataBr(g[1].data)}`} /></div><Legenda /><p className="apoio nota-ad">Medição aproximada. O resultado de cada pessoa muda com o lugar, o horário e o histórico de buscas.</p></>}
+    {g && <><h3 className="sub">Posição na busca "{g[1].termo}"</h3><div className="grades"><GradeVista g={g[0]} titulo={`Antes, em ${dataBr(g[0].data)}`} /><GradeVista g={g[1]} titulo={`Agora, em ${dataBr(g[1].data)}`} /></div><Legenda /><h3 className="sub">Por região, agora</h3><Regioes g={g[1]} /><p className="apoio nota-ad">Medição aproximada. O resultado de cada pessoa muda com o lugar, o horário e o histórico de buscas.</p></>}
   </section>;
 }
 export function Posicoes({ d }: { d: DadosCliente }) {
   if (!d.grade || gradesComparaveis(d)) return null; // já aparece no antes e depois
   return <section><h2>Onde a empresa aparece na cidade</h2>
-    <GradeVista g={d.grade} /><Legenda />
+    <GradeVista g={d.grade} /><Legenda /><Regioes g={d.grade} />
     <p className="apoio nota-ad">Medição aproximada, de {dataBr(d.grade.data)}. O resultado de cada pessoa muda com o lugar, o horário e o histórico de buscas.</p></section>;
 }

@@ -7,7 +7,7 @@ import { barrado, itensSite, validarUrl, type Coleta } from "../lib/site";
 import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link";
 import { PASSOS } from "../lib/passos";
 import { recorte } from "../lib/mapa";
-import { explicarGrade, gradeValida, pontos, resumoGrade } from "../lib/grade";
+import { aproveitar, explicarGrade, gradeValida, pontos, regioes, resumoGrade, termoDeBusca, type Grade } from "../lib/grade";
 import { juntar, marcasSalvas, quadroValido } from "../lib/quadro";
 import { contar, mesAntes, resumoMes, robo, vazia } from "../lib/cliques";
 import { gerarTermos, lerPlanilha, NICHOS } from "../lib/demanda";
@@ -186,4 +186,14 @@ test("serper: lê lugares e avaliações, e o relatório parcial não inventa o 
   for (const k of ["descricao", "servicos", "postagens", "fotos", "fotos-conc", "capa", "secundarias", "feriados", "atributos", "redes-perfil"]) assert.ok(!v.includes(k), k);
   for (const k of ["respostas", "negativas", "ritmo", "avaliacao-recente"]) assert.ok(v.includes(k), k);
   assert.ok(!fatosDaLeitura(lei).some((f) => /postagem|foto/.test(f[1])));
+});
+
+test("posições: regiões, termo sem a cidade e medição reaproveitada", () => {
+  const pos = Array(25).fill(0); pos[12] = 2; pos[7] = 9; pos[0] = 3; pos[14] = 11;
+  const g: Grade = { termo: "dentista", espaco: 1, pos, data: "2026-12-20", agua: [20, 21, 22, 23, 24] };
+  assert.deepEqual(regioes(g).map((r) => [r.nome, r.melhor, r.top3, r.total]), [["Perto da empresa", 2, 1, 9], ["Norte", 3, 1, 5], ["Leste", 11, 0, 3], ["Oeste", 0, 0, 3]]);
+  for (const t of ["Dentista Barra Velha", "dentista em Barra Velha, SC", "Dentista - barra velha", "dentista"]) assert.equal(termoDeBusca(t, "Barra Velha"), "dentista", t);
+  assert.equal(termoDeBusca("clínica de estética São José", "São José"), "clínica de estética"); assert.equal(termoDeBusca("", "X"), ""); assert.equal(termoDeBusca("Pet shop", ""), "pet shop");
+  const T = Date.parse("2026-12-24");
+  assert.equal(aproveitar([undefined, g], "dentista", 1, T), g); assert.equal(aproveitar([g], "implante", 1, T), null); assert.equal(aproveitar([g], "dentista", 2, T), null); assert.equal(aproveitar([g], "dentista", 1, T + 5 * 864e5), null);
 });

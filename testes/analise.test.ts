@@ -1,4 +1,4 @@
-import { outrasBuscas, termoDoCliente } from "../lib/termos";
+import { doRamo, outrasBuscas, termoDoCliente } from "../lib/termos";
 import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
 import { contatoDe, montarPrevia, previaValida, ramoDe } from "../lib/previa";
@@ -18,7 +18,7 @@ import { propostaValida, simular } from "../lib/proposta";
 import { completar, fatosDaLeitura, lerEndereco, lerExterno } from "../lib/externo";
 import { abordagem, chance, ganchoDe, juntarLeads, leadValido } from "../lib/leads";
 import { EXTRA, SITE, SUGESTAO } from "../lib/textos";
-import { bairros, buscaNoBairro, cidadePrincipal, daCidade, escolher, fraquezas, quadrantes, soCidade, type Achado } from "../lib/prospectar";
+import { bairros, buscaNoBairro, cidadePrincipal, daBusca, daCidade, ehNicho, escolher, montarBusca, fraquezas, quadrantes, soCidade, type Achado } from "../lib/prospectar";
 import { varrer, converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
 const col = (html: string, robots: string | null = null): Coleta => ({ inicial: { url: "https://x.com.br/", html, ms: 300 }, extras: [], robots, sitemap: true });
@@ -241,4 +241,28 @@ test("prévia do site: ramo, dados do link e contato", () => {
   assert.ok(previaValida(montarPrevia({ nome: "x".repeat(400), tel: null, nota: null, avaliacoes: 0, descricao: "palavra ".repeat(300), servicos: Array(20).fill(0).map((_, i) => `${i} ${"s".repeat(200)}`) })));
   assert.ok(!previaValida({ ...p, url: "javascript:alert(1)" })); assert.ok(!previaValida({ ...p, foto: "../x" })); assert.ok(!previaValida({ ...p, cor: "toString" }));
   assert.equal(contatoDe("(47) 99677-9943").href, "https://wa.me/5547996779943"); assert.equal(contatoDe("+55 47 99677-9943").tipo, "zap"); assert.equal(contatoDe("(47) 3457-1788").tipo, "fone"); assert.equal(contatoDe("").tipo, "");
+});
+
+test("busca com nome ou nicho e cidade em campos separados", () => {
+  assert.equal(montarBusca("corretor", "Barra Velha, SC"), "corretor em Barra Velha, SC"); assert.equal(montarBusca("Corretor em barra velha", "Barra Velha"), "Corretor em Barra Velha");
+  assert.equal(montarBusca("pão em São José SC", "São José"), "pão em São José"); assert.equal(montarBusca("Padaria Barra Velha", "Barra Velha"), "Padaria Barra Velha em Barra Velha"); assert.equal(montarBusca(" https://x ", ""), "https://x");
+  const c = (id: string, nome: string, cidade: string) => ({ id, nome, endereco: "", categoria: "", achado: { id, cidade } as Achado });
+  const l = [c("1", "Imóveis Sul", "Penha"), c("2", "Mateus Corretor", "Barra Velha"), c("3", "Padaria Central II", "Penha")];
+  assert.deepEqual(daBusca(l, "Barra Velha, SC", "padaria central").map((x) => x.id), ["2", "3"]); assert.deepEqual(daBusca(l, "Barra Velha", "corretor").map((x) => x.id), ["2"]);
+  const cinco = [...l, c("4", "A", ""), c("5", "B", "")]; assert.ok(ehNicho("corretor", cinco)); assert.ok(!ehNicho("Padaria Central", cinco)); assert.ok(!ehNicho("corretor", l));
+  const morar = [...cinco, c("6", "Imobiliária Morar", "")]; assert.ok(ehNicho("imobiliária", morar)); assert.ok(!ehNicho("Imobiliária Morar", morar));
+});
+
+test("busca por ramo tira empresa de outro ramo e mantém quem tem categoria diferente", () => {
+  const so = (nicho: string, l: [string, ...string[]][]) => doRamo(l, nicho, ([nome, ...categorias]) => ({ nome, categorias })).map((x) => x[0]);
+  const barra: [string, ...string[]][] = [["Mateus Eduardo Corretor de Imoveis", "Imobiliária"], ["CRZ Corretor de Imóveis", "Construtora"], ["Morar", "Agente imobiliário"], ["Pâmela da Cruz", "Corretora"], ["Marcel", "Corretora de aluguel de imóveis"], ["JC Diversa Corretora e Administradora de Seguros", "Agência de seguros"], ["Agropecuária Icaraí", "Agricultura e pecuária"], ["Oficina de bicicletas jardim Icaraí", "Loja de bicicletas"], ["Construtora Sul", "Construtora"], ["Casa Bela", "Loja de móveis"]];
+  const certas = ["Mateus Eduardo Corretor de Imoveis", "CRZ Corretor de Imóveis", "Morar", "Pâmela da Cruz", "Marcel"];
+  assert.deepEqual(so("imobiliária", barra), certas); assert.deepEqual(so("Imobiliarias", barra), certas); assert.deepEqual(so("corretor de imóveis", barra), certas); assert.deepEqual(so("corretor", barra).slice(0, 5), certas);
+  assert.deepEqual(so("corretor de seguros", barra), ["JC Diversa Corretora e Administradora de Seguros"]); assert.deepEqual(so("loja de móveis", barra), ["Casa Bela"]);
+  assert.deepEqual(so("oficina mecânica", [["Oficina de bicicletas", "Loja de bicicletas"], ["Auto Center", "Oficina mecânica"]]), ["Auto Center"]);
+  // ramo que o sistema não conhece: as categorias que se repetem valem
+  assert.deepEqual(so("dedetizadora", [["Sul Pragas", "Serviço de controle de pragas"], ["Dedetiza Já", "Limpeza"], ["Norte", "Serviço de controle de pragas"], ["Bar do Zé", "Bar"]]), ["Sul Pragas", "Dedetiza Já", "Norte"]);
+  assert.equal(so("", barra).length, barra.length);
+  const a = (id: string, nome: string, categoria: string): Achado => ({ id, nome, categoria, endereco: "", cidade: "Barra Velha", url: "", tel: "1", link: "", nota: 5, avaliacoes: 9, fotos: 9, horario: true, lat: null, lng: null });
+  assert.deepEqual(escolher([a("1", "Agropecuária Icaraí", "Agricultura e pecuária"), a("2", "CRZ Corretor de Imóveis", "Construtora")], "site", "Barra Velha", new Set(), "imobiliária").lista.map((x) => x.id), ["2"]);
 });

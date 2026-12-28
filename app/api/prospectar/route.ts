@@ -14,9 +14,9 @@ export async function POST(req: Request) {
   if (!texto(cidade) || !texto(nicho) || typeof modo !== "string" || !Object.hasOwn(MODOS, modo)) return NextResponse.json({ erro: "Digite o nicho e a cidade." }, { status: 400 });
   const m = modo as Modo, tem = new Set(Array.isArray(jaTem) ? jaTem.filter((x): x is string => typeof x === "string") : []), chave = process.env.GOOGLE_PLACES_API_KEY;
   try {
-    const serper = await chaveSerper().catch(() => ""), faltam = (x: Achado[]) => escolher(x, m, cidade, tem).lista.length < QUANTOS;
+    const serper = await chaveSerper().catch(() => ""), faltam = (x: Achado[]) => escolher(x, m, cidade, tem, nicho).lista.length < QUANTOS;
     const l = serper ? await varrerSerper(nicho.trim(), cidade.trim(), serper, (x) => bairros(x, cidade), faltam) : chave ? await varrer(nicho.trim(), cidade.trim(), chave, faltam) : ACHADOS_DEMO;
-    const r: Prospeccao = { demo: !chave && !serper, modo: m, ...escolher(l, m, cidade, tem) };
+    const r: Prospeccao = { demo: !chave && !serper, modo: m, ...escolher(l, m, cidade, tem, nicho) };
     return NextResponse.json(r);
   } catch (e) { return NextResponse.json({ erro: (e as Error).message }, { status: 502 }); }
 }

@@ -1,11 +1,12 @@
-import { ehRede, mediana, num, simples } from "./analise";
+import { ehRede, mediana, num, simples, type Candidato } from "./analise";
 import { lerEndereco } from "./externo";
 import type { LeadNovo } from "./leads";
 import type { Lida } from "./ponte";
+import { doRamo, soRamo } from "./termos";
 export const MODOS = { site: "Sem site próprio", gmn: "Google Meu Negócio fraco" } as const;
 export type Modo = keyof typeof MODOS;
 export const QUANTOS = 20;
-export type Achado = { id: string; nome: string; endereco: string; cidade: string; url: string; tel: string; link: string; nota: number | null; avaliacoes: number; fotos: number | null; horario: boolean; lat: number | null; lng: number | null; categoria?: string };
+export type Achado = { id: string; nome: string; endereco: string; cidade: string; url: string; tel: string; link: string; nota: number | null; avaliacoes: number; fotos: number | null; horario: boolean; lat: number | null; lng: number | null; categoria?: string; categorias?: string[] };
 export type Prospecto = LeadNovo & { endereco: string; link: string; categoria: string; falhas: string[]; gancho: string };
 export type Prospeccao = { demo: boolean; modo: Modo; vistos: number; mediana: number; lista: Prospecto[] };
 
@@ -35,13 +36,14 @@ export function fraquezas(a: Achado, med: number): Ponto[] {
   if (a.fotos !== null && a.fotos < 5) p.push([a.fotos ? 1 : 3, a.fotos ? `Só ${a.fotos} ${a.fotos === 1 ? "foto" : "fotos"}` : "Nenhuma foto", "há poucas fotos"]);
   return p;
 }
+const ramoDe = (a: Achado) => ({ nome: a.nome, categorias: a.categorias ?? (a.categoria ? [a.categoria] : []) });
 const soma = (p: Ponto[]) => p.reduce((s, x) => s + x[0], 0);
 /** Pontos que já contam como perfil fraco. */
 const FRACO = 2;
 export const perfilFraco = (p: Ponto[]) => soma(p) >= FRACO;
 /** Escolhe os melhores para a busca pedida, sem repetir quem já está no funil. */
-export function escolher(todos: Achado[], modo: Modo, cidade: string, jaTem: Set<string>): { vistos: number; mediana: number; lista: Prospecto[] } {
-  const unicos = [...new Map(todos.map((a) => [a.id, a])).values()], base = daCidade(unicos, cidade), med = mediana(base.map((a) => a.avaliacoes)) ?? 0;
+export function escolher(todos: Achado[], modo: Modo, cidade: string, jaTem: Set<string>, nicho = ""): { vistos: number; mediana: number; lista: Prospecto[] } {
+  const unicos = [...new Map(todos.map((a) => [a.id, a])).values()], base = doRamo(daCidade(unicos, cidade), nicho, ramoDe, unicos.slice(0, 20)), med = mediana(base.map((a) => a.avaliacoes)) ?? 0;
   const l = base.filter((a) => !jaTem.has(a.id)).map((a) => ({ a, p: modo === "site" ? faltaSite(a) : fraquezas(a, med) })).filter((x) => (modo === "site" ? x.p.length > 0 : perfilFraco(x.p)));
   // Quem tem telefone vem antes, porque dá para abordar. Sem site: mais avaliações primeiro, sinal de empresa com movimento. Perfil fraco: o mais fraco primeiro.
   l.sort((x, y) => Number(Boolean(y.a.tel)) - Number(Boolean(x.a.tel)) || (modo === "gmn" ? soma(y.p) - soma(x.p) : 0) || y.a.avaliacoes - x.a.avaliacoes);
@@ -60,7 +62,7 @@ export function quadrantes(l: Achado[]): Quadra[] {
 }
 
 /** Empresa lida pela extensão na lista do Google Maps, no mesmo formato da API. */
-export const daExtensao = (e: Lida): Achado => ({ id: e.id, nome: e.nome, endereco: e.endereco, cidade: lerEndereco(e.endereco).cidade, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.nome)}&query_place_id=${e.id}`, tel: e.telefone, link: e.site, nota: e.nota, avaliacoes: e.avaliacoes, fotos: e.fotos, horario: e.horario, lat: e.lat, lng: e.lng, categoria: e.categorias[0] ?? "" });
+export const daExtensao = (e: Lida): Achado => ({ id: e.id, nome: e.nome, endereco: e.endereco, cidade: lerEndereco(e.endereco).cidade, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.nome)}&query_place_id=${e.id}`, tel: e.telefone, link: e.site, nota: e.nota, avaliacoes: e.avaliacoes, fotos: e.fotos, horario: e.horario, lat: e.lat, lng: e.lng, categoria: e.categorias[0] ?? "", categorias: e.categorias });
 /** Bairros que mais aparecem nos endereços, para continuar a busca além dos 20 resultados de cada lista. */
 export function bairros(l: Achado[], cidade: string): string[] {
   const m = new Map<string, number>();
@@ -72,6 +74,24 @@ export function cidadePrincipal(l: Achado[]): string {
   const m = new Map<string, number>(); for (const a of l) if (a.cidade) m.set(a.cidade, (m.get(a.cidade) ?? 0) + 1);
   return [...m].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 }
+/** Junta o que foi digitado com a cidade, sem repetir se a pessoa já escreveu "em Barra Velha". */
+export function montarBusca(oque: string, cidade: string): string {
+  const o = oque.trim().normalize("NFC"), c = cidade.trim(); if (!c) return o;
+  const fim = ` em ${soCidade(c)}`, i = simples(o).lastIndexOf(fim);
+  return `${i > 0 && /^[\s,/-]*([a-z]{2})?$/.test(simples(o).slice(i + fim.length)) ? o.slice(0, i) : o} em ${c}`;
+}
+const comecaCom = (c: Candidato, oque: string) => { const o = limpo(oque); return o.length > 2 && limpo(c.nome).startsWith(o); };
+/** Só as empresas da cidade. A vizinha fica quando o nome é o que a pessoa digitou. */
+export function daBusca(l: Candidato[], cidade: string, oque: string): Candidato[] {
+  const certas = new Set(daCidade(l.flatMap((c) => c.achado ?? []), cidade).map((a) => a.id)), da = (c: Candidato) => !c.achado || certas.has(c.id);
+  return [...l.filter(da), ...l.filter((c) => !da(c) && comecaCom(c, oque))];
+}
+/** Candidatos do ramo digitado. Sem os dados da lista não dá para saber, então ficam. */
+export function candidatosDoRamo(l: Candidato[], oque: string, primeira = l): Candidato[] {
+  return doRamo(l, oque, (c) => (c.achado ? ramoDe(c.achado) : { nome: c.nome, categorias: [c.categoria] }), primeira.slice(0, 20));
+}
+/** Veio um ramo, e não o nome de uma empresa? Só o ramo serve de termo para o mapa de posições. */
+export const ehNicho = (oque: string, l: Candidato[]) => l.length >= 5 && (!l.some((c) => comecaCom(c, oque)) || soRamo(oque, l.map((c) => c.categoria)));
 /** "corretor em Barra Velha" vira "corretor em Centro, Barra Velha", para a lista passar das 20 empresas que o Google mostra. */
 export function buscaNoBairro(busca: string, bairro: string, cidade: string): string {
   const i = cidade ? simples(busca.normalize("NFC")).lastIndexOf(simples(cidade)) : -1, b = busca.normalize("NFC");
@@ -79,12 +99,12 @@ export function buscaNoBairro(busca: string, bairro: string, cidade: string): st
 }
 /** Busca o nicho na cidade e depois bairro por bairro, até juntar 20 que se encaixam. No máximo 6 listas, para não cansar o Google. */
 export async function varrerExtensao(nicho: string, cidade: string, modo: Modo, jaTem: Set<string>, buscar: (termo: string) => Promise<Lida[]>, aoAndar: (vistos: number) => void): Promise<Prospeccao> {
-  const todos = new Map<string, Achado>(), feitos = new Set<string>(); let r = escolher([], modo, cidade, jaTem);
+  const todos = new Map<string, Achado>(), feitos = new Set<string>(); let r = escolher([], modo, cidade, jaTem, nicho);
   for (let i = 0; i < 6 && r.lista.length < QUANTOS; i++) {
     const b = i ? bairros([...todos.values()], cidade).find((x) => !feitos.has(x)) : ""; if (b === undefined) break; feitos.add(b);
     let l: Lida[]; try { l = await buscar(b ? `${nicho} em ${b}, ${cidade}` : `${nicho} em ${cidade}`); } catch (e) { if (!i) throw e; break; } // o que já foi achado continua valendo
     for (const e of l) if (!e.fechado) todos.set(e.id, daExtensao(e));
-    r = escolher([...todos.values()], modo, cidade, jaTem); aoAndar(r.vistos); if (!i && l.length < 15) break; // cidade pequena: a primeira lista já mostrou todas
+    r = escolher([...todos.values()], modo, cidade, jaTem, nicho); aoAndar(r.vistos); if (!i && l.length < 15) break; // cidade pequena: a primeira lista já mostrou todas
   }
   return { demo: false, modo, ...r };
 }

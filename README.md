@@ -17,7 +17,7 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 
 - lib/passos.ts → passo a passo dos cartões do quadro
 - lib/grade.ts → posição em 25 pontos da cidade e resumo por região. Sai sozinha ao abrir a empresa com a extensão; no celular, só no botão Ver posições (até 75 consultas do Serper); a mesma medição vale por 7 dias no aparelho
-- lib/termos.ts → da categoria do Google para o que o cliente digita (busca usada no mapa)
+- lib/termos.ts → da categoria do Google para o que o cliente digita (busca usada no mapa). doRamo() tira das listas quem é de outro ramo; se faltar um ramo, acrescente em DIGITA
 - lib/quadro.ts e app/quadro → quadro privado; a primeira análise guardada vira o "antes"
 
 - lib/leads.ts e app/captacao → funil de captação (privado, no mesmo arquivo do quadro)

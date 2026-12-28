@@ -74,11 +74,11 @@ export const posicaoDemo = (i: number) => [0, 18, 14, 16, 0, 15, 8, 5, 9, 17, 11
 
 export function converterAchado(p: any): Achado {
   const comp = (t: string) => p.addressComponents?.find((c: any) => c.types?.includes(t))?.longText ?? "";
-  return { id: p.id, nome: p.displayName?.text ?? "Sem nome", endereco: p.formattedAddress ?? "", cidade: comp("administrative_area_level_2") || comp("locality"), url: p.googleMapsUri ?? "", tel: p.nationalPhoneNumber ?? p.internationalPhoneNumber ?? "", link: p.websiteUri ?? "", nota: p.rating ?? null, avaliacoes: p.userRatingCount ?? 0, fotos: p.photos?.length ?? 0, horario: Boolean(p.regularOpeningHours), lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null };
+  return { id: p.id, nome: p.displayName?.text ?? "Sem nome", endereco: p.formattedAddress ?? "", cidade: comp("administrative_area_level_2") || comp("locality"), url: p.googleMapsUri ?? "", tel: p.nationalPhoneNumber ?? p.internationalPhoneNumber ?? "", link: p.websiteUri ?? "", nota: p.rating ?? null, avaliacoes: p.userRatingCount ?? 0, fotos: p.photos?.length ?? 0, horario: Boolean(p.regularOpeningHours), lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null, categoria: p.primaryTypeDisplayName?.text ?? "" };
 }
 /** Uma busca do Google: até 3 páginas de 20. Cada página é uma chamada cobrada (Text Search Enterprise, 1.000 grátis por mês). */
 async function paginas(consulta: string, chave: string, max: number, area?: unknown): Promise<Achado[]> {
-  const campos = "nextPageToken,places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.photos,places.regularOpeningHours,places.businessStatus,places.googleMapsUri";
+  const campos = "nextPageToken,places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.photos,places.regularOpeningHours,places.businessStatus,places.googleMapsUri,places.primaryTypeDisplayName";
   const lista: Achado[] = []; let token = "";
   for (let i = 0; i < max; i++) {
     const d = await google("places:searchText", chave, campos, { textQuery: consulta, languageCode: "pt-BR", regionCode: "BR", pageSize: 20, includePureServiceAreaBusinesses: true, ...(area ? { locationRestriction: { rectangle: area } } : {}), ...(token ? { pageToken: token } : {}) });
@@ -87,6 +87,8 @@ async function paginas(consulta: string, chave: string, max: number, area?: unkn
   }
   return lista;
 }
+/** Lista com site, nota e telefone de cada empresa. É uma chamada da cota cobrada, por isso só para o dono. */
+export const procurarVarias = async (texto: string, chave: string): Promise<Candidato[]> => (await paginas(texto, chave, 1)).map((a) => ({ id: a.id, nome: a.nome, endereco: a.endereco, categoria: a.categoria ?? "", achado: a }));
 /** Até 3 chamadas; se a cidade tiver mais empresas do que o Google mostra e faltar gente na lista, mais 4, uma por região. */
 export async function varrer(nicho: string, cidade: string, chave: string, faltam: (l: Achado[]) => boolean): Promise<Achado[]> {
   const consulta = `${nicho} em ${cidade}`, r = await paginas(consulta, chave, 3);

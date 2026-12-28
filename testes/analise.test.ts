@@ -4,7 +4,7 @@ import { varrerExtensao } from "../lib/prospectar";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
-import { barrado, itensSite, validarUrl, type Coleta } from "../lib/site";
+import { barrado, ErroSite, itensSite, lerSite, validarUrl, type Coleta } from "../lib/site";
 import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link";
 import { PASSOS } from "../lib/passos";
 import { recorte } from "../lib/mapa";
@@ -17,7 +17,7 @@ import { propostaValida, simular } from "../lib/proposta";
 import { completar, fatosDaLeitura, lerEndereco, lerExterno } from "../lib/externo";
 import { abordagem, chance, ganchoDe, juntarLeads, leadValido } from "../lib/leads";
 import { EXTRA, SITE, SUGESTAO } from "../lib/textos";
-import { daCidade, escolher, fraquezas, quadrantes, soCidade, type Achado } from "../lib/prospectar";
+import { bairros, buscaNoBairro, cidadePrincipal, daCidade, escolher, fraquezas, quadrantes, soCidade, type Achado } from "../lib/prospectar";
 import { varrer, converterPerfil, CONCORRENTES_DEMO, lerLinkMaps, PERFIL_DEMO } from "../lib/lugar";
 
 const col = (html: string, robots: string | null = null): Coleta => ({ inicial: { url: "https://x.com.br/", html, ms: 300 }, extras: [], robots, sitemap: true });
@@ -205,4 +205,24 @@ test("posições: busca que o cliente digita e aviso de busca sem disputa", () =
   const g: Grade = { termo: "x", espaco: 1, pos: Array(25).fill(1), data: "2026-12-28" };
   assert.match(poucoDisputada(g)!, /^Deu 1º em todos/); assert.match(poucoDisputada({ ...g, vistas: 1 })!, /só 1 empresa por ponto/); assert.match(poucoDisputada({ ...g, vistas: 20 })!, /entre 20 empresas/);
   assert.equal(poucoDisputada({ ...g, vistas: 20, pos: [2, ...Array(24).fill(1)] }), null); assert.ok(gradeValida({ ...g, vistas: 20 }));
+});
+
+test("lista de empresas: situação do site de cada uma", async () => {
+  const le = (html: string) => lerSite("exemplo.com.br", PERFIL_DEMO, async () => col(html)), texto = "texto ".repeat(80);
+  assert.equal((await lerSite("", PERFIL_DEMO)).estado, "sem"); assert.equal((await lerSite("https://instagram.com/x", PERFIL_DEMO)).estado, "rede"); assert.equal((await lerSite("nada", PERFIL_DEMO)).estado, "nao-lido");
+  const u = await le(`<html><body>${texto}</body></html>`); assert.deepEqual([u.estado, u.tipo, u.falhas.length], ["lido", "Página única", 4]); assert.ok(u.nota! < 50 && !u.aviso);
+  assert.equal((await le(`<html><body>${texto}<a href="/implante">a</a><a href="/canal">b</a></body></html>`)).tipo, "Site com várias páginas");
+  assert.equal((await le(`<html><body>${texto}<a href="https://pay.hotmart.com/X1">Comprar</a></body></html>`)).tipo, "Página de vendas com link de pagamento");
+  assert.equal((await le(`<html><body>${texto}<a>Adicionar ao carrinho</a></body></html>`)).tipo, "Loja virtual");
+  const v = await le('<html><body><div id="root"></div></body></html>'); assert.ok(v.aviso && v.tipo === "");
+  const falha = (e: Error) => lerSite("exemplo.com.br", PERFIL_DEMO, async () => { throw e; });
+  assert.equal((await falha(new ErroSite("x", true))).estado, "fora"); assert.equal((await falha(new ErroSite("recusou", false))).estado, "nao-lido"); assert.equal((await falha(new Error("detalhe interno"))).aviso, "Não consegui ler o site.");
+});
+
+test("lista de empresas: continua a busca por bairro na mesma cidade", () => {
+  const l = [["Centro", "Barra Velha"], ["Centro", "Barra Velha"], ["Itajuba", "Barra Velha"], ["Armação", "Penha"]].map(([b, c], i) => ({ id: `b${i}`, cidade: c, endereco: `R. X, 1 - ${b}, ${c} - SC, 88390-000` })) as Achado[];
+  assert.equal(cidadePrincipal(l), "Barra Velha"); assert.deepEqual(bairros(l, "Barra Velha"), ["Centro", "Itajuba"]); assert.equal(cidadePrincipal([]), "");
+  assert.equal(buscaNoBairro("corretor em barra velha", "Centro", "Barra Velha"), "corretor em Centro, barra velha");
+  assert.equal(buscaNoBairro("pão em São José SC", "Kobrasol", "São José"), "pão em Kobrasol, São José SC");
+  assert.equal(buscaNoBairro("corretor", "Centro", "Barra Velha"), "corretor Centro, Barra Velha");
 });

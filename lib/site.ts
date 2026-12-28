@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { SITE } from "./textos";
-import { simples, type Item, type Perfil, type Status } from "./analise";
+import { ehRede, notaGeral, prioridades, simples, type Item, type Perfil, type Status } from "./analise";
 
 export type Pagina = { url: string; html: string; ms: number };
 export type Coleta = { inicial: Pagina; extras: Pagina[]; robots: string | null; sitemap: boolean };
@@ -194,4 +194,28 @@ const num2 = (n: number) => n.toFixed(1).replace(".", ",");
 
 export function itemForaDoAr(msg: string): Item {
   return { id: "fora-do-ar", ...SITE["fora-do-ar"], status: "ruim", achado: msg, acao: "Conferir no navegador, depois domínio e hospedagem." };
+}
+
+/** Site de uma empresa da lista, resumido. */
+export type ResumoSite = { estado: "sem" | "rede" | "fora" | "nao-lido" | "lido"; url: string; nota?: number; tipo?: string; falhas: string[]; aviso?: string };
+const PAGAMENTO = /(pay|checkout|go)\.(hotmart|kiwify|eduzz|braip|ticto|cakto|perfectpay|monetizze)\.|(hotmart|kiwify|eduzz|braip|monetizze|ticto|cakto|perfectpay)\.com(\.br)?\/|mpago\.la|mercadopago\.com(\.br)?\/checkout|pag\.ae\/|buy\.stripe\.com/i;
+const LOJA = /cdn\.shopify\.com|woocommerce|nuvemshop|tiendanube|lojaintegrada|vtexassets|tray\.com\.br|add-to-cart|adicionar ao carrinho/i;
+/** Diz se é site com páginas, página única ou loja. Vazio quando o conteúdo não aparece sem JavaScript. */
+export function tipoDePagina(c: Coleta, itens: Item[]): string {
+  if (LOJA.test(c.inicial.html)) return "Loja virtual";
+  if (PAGAMENTO.test(c.inicial.html)) return "Página de vendas com link de pagamento";
+  const p = itens.find((i) => i.id === "paginas")?.status;
+  return !p || p === "conferir" ? "" : p === "ruim" ? "Página única" : "Site com várias páginas";
+}
+export function resumir(c: Coleta, p: Perfil): ResumoSite {
+  const todos = itensSite(c, p), vistos = todos.filter((i) => i.status !== "conferir"), vazio = todos.find((i) => i.id === "conteudo")?.status === "conferir";
+  return { estado: "lido", url: c.inicial.url, nota: notaGeral(vistos), tipo: tipoDePagina(c, todos), falhas: prioridades(vistos).slice(0, 4).map((i) => i.cliente.titulo), ...(vazio ? { aviso: "A página é montada por JavaScript e a leitura foi parcial. Confira no navegador." } : {}) };
+}
+/** Lê o site de uma empresa. Nunca falha: quando não dá para ler, diz por quê. */
+export async function lerSite(link: string, p: Perfil, coleta = coletar): Promise<ResumoSite> {
+  if (!link.trim()) return { estado: "sem", url: "", falhas: [] };
+  let url: string; try { url = normalizarSite(link); } catch { return { estado: "nao-lido", url: "", falhas: [], aviso: "O endereço do site no perfil é inválido." }; }
+  if (ehRede(url)) return { estado: "rede", url, falhas: [] };
+  try { return resumir(await coleta(url), p); }
+  catch (e) { const conhecido = e instanceof ErroSite; return { estado: conhecido && e.foraDoAr ? "fora" : "nao-lido", url, falhas: [], aviso: conhecido ? e.message : "Não consegui ler o site." }; }
 }

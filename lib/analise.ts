@@ -13,7 +13,7 @@ export type Item = {
   bom: string; // frase para "o que já está bom"
   manual?: boolean; // o Google não entrega esse dado: o Ricardo marca olhando o perfil
 };
-export type Candidato = { id: string; nome: string; endereco: string; categoria: string };
+export type Candidato = { id: string; nome: string; endereco: string; categoria: string; achado?: import("./prospectar").Achado }; // achado: o que a lista do Google já mostra, quando a fonte entrega
 export type Concorrente = { id: string; nome: string; nota: number | null; avaliacoes: number; proprio: boolean };
 export type Perfil = {
   id: string; nome: string; categoria: string; tipo: string; endereco: string; rua: string; numero: string; cep: string; cidade: string;

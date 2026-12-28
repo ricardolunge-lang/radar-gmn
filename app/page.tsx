@@ -10,8 +10,10 @@ import { extensaoVelha, pedir, temExtensao, type Lida } from "@/lib/ponte";
 import { aproveitar, pontos, poucoDisputada, termoDeBusca } from "@/lib/grade";
 import { pontosNaAgua } from "@/lib/mapa";
 import { outrasBuscas, termoDoCliente } from "@/lib/termos";
+import { bairros, buscaNoBairro, cidadePrincipal, daCidade, daExtensao } from "@/lib/prospectar";
 import { juntar, type Empresa } from "@/lib/quadro";
 import { dataBr } from "@/componentes/antesdepois";
+import { ListaEmpresas, usarSites } from "@/componentes/empresas";
 import { GradeVista, Legenda, Regioes } from "@/componentes/grade";
 import { Menu } from "@/componentes/menu";
 import { RelatorioCliente } from "@/componentes/cliente";
@@ -25,10 +27,14 @@ function guardarMedida(id: string, g: Grade) {
   const { [id]: _, ...resto } = lerMedidas();
   try { localStorage.setItem("posicoes", JSON.stringify(Object.fromEntries([...Object.entries(resto).slice(-59), [id, g]]))); } catch { /* sem armazenamento */ }
 }
+/** "corretor em Barra Velha" é busca de nicho e vale como termo do mapa. Nome de empresa, não. */
+const porNicho = (busca: string, quantas: number) => (quantas >= 5 && /\S em \S/i.test(busca) ? busca : "");
 const PADRAO: Marca = { nome: "Braza Labz", contato: "", logo: "" };
 export default function Analise() {
   const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<Candidato[] | null>(null);
+  const [mais, setMais] = useState<{ busca: string; feitos: string[]; aviso: string }>({ busca: "", feitos: [], aviso: "" });
+  const { sites, lerSites } = usarSites();
   const [res, setRes] = useState<Resultado | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
   const [modo, setModo] = useState<"trabalho" | "cliente">("trabalho");
@@ -51,6 +57,7 @@ export default function Analise() {
   const [demandas, setDemandas] = useState<Demanda[]>([]);
   const [dem, setDem] = useState("");
   const [captado, setCaptado] = useState("");
+  const rolagem = useRef(0); // onde a lista estava, para voltar ao mesmo lugar
   const topo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -63,11 +70,27 @@ export default function Analise() {
   }, []);
   function salvarMarca(m: Marca) { setMarca(m); try { localStorage.setItem("marca", JSON.stringify(m)); } catch { /* sem armazenamento */ } }
 
+  async function listar(q: string): Promise<Candidato[]> {
+    if (!temExtensao() || /^https?:/i.test(q.trim())) return (await api<{ empresas: Candidato[] }>("/api/empresas", { busca: q })).empresas;
+    return (await pedir<Lida[]>("buscar", { termo: q })).filter((e) => !e.fechado).map((e): Candidato => ({ id: e.id, nome: e.nome, endereco: e.endereco, categoria: e.categorias[0] ?? "", achado: daExtensao(e) }));
+  }
+  const achados = useMemo(() => (lista ?? []).flatMap((c) => (c.achado ? [c.achado] : [])), [lista]), cidade = cidadePrincipal(achados);
+  // lista curta já mostrou tudo o que o Google tinha
+  const bairro = achados.length < 15 ? undefined : bairros(achados, cidade).find((b) => !mais.feitos.includes(b));
+  async function buscarMais() {
+    if (!bairro || !lista) return;
+    setErro(""); setFase("buscando");
+    try {
+      const ja = new Set(lista.map((c) => c.id)), novas = (await listar(buscaNoBairro(mais.busca, bairro, cidade))).filter((c) => c.achado && !ja.has(c.id)), certas = new Set(daCidade(novas.map((c) => c.achado!), cidade).map((a) => a.id)), l = novas.filter((c) => certas.has(c.id));
+      setLista([...lista, ...l]); lerSites(l.map((c) => c.achado!));
+      setMais({ ...mais, feitos: [...mais.feitos, bairro], aviso: l.length ? `${l.length} ${l.length === 1 ? "empresa nova" : "empresas novas"} em ${bairro}.` : `Nenhuma empresa nova em ${bairro}.` });
+    } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
+  }
   async function achar(q: string) {
     setErro(""); setFase("buscando"); setRes(null); setLista(null);
     try {
-      const l = temExtensao() && !/^https?:/i.test(q.trim()) ? (await pedir<Lida[]>("buscar", { termo: q })).slice(0, 8).map((e): Candidato => ({ id: e.id, nome: e.nome, endereco: e.endereco, categoria: e.categorias[0] ?? "" })) : (await api<{ empresas: Candidato[] }>("/api/empresas", { busca: q })).empresas;
-      if (l.length === 1) await analisar(l[0].id); else setLista(l);
+      const l = await listar(q);
+      if (l.length === 1) await analisar(l[0].id); else { setLista(l); setMais({ busca: q, feitos: [], aviso: "" }); lerSites(l.flatMap((c) => (c.achado ? [c.achado] : []))); }
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
   async function analisar(id: string, siteManual?: string, nicho = "") {
@@ -88,7 +111,7 @@ export default function Analise() {
         // sozinho só com a extensão: no celular o mapa gasta até 75 consultas do Serper, então o Ricardo preferiu pedir no botão
         if (!pronta && t && r.perfil.lat !== null && (temExtensao() || r.demo)) medir(r, t, km);
       }
-      setSalva(emp); setLevado(""); setCaptado(""); setRes(r); setLista(null); setSite("");
+      setSalva(emp); setLevado(""); setCaptado(""); setRes(r); setSite("");
       setTimeout(() => topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); setEtapa(""); }
   }
@@ -169,13 +192,12 @@ export default function Analise() {
         {(ext === "nao" || ext === "velha") && !res && <p className="aviso">{ext === "velha" ? "Sua extensão é a versão antiga, que não lê tudo." : "Neste navegador a leitura é parcial."} <a href="/extensao">{ext === "velha" ? "Atualize a extensão" : "Instale a extensão"}</a> para ler o perfil inteiro sozinho. No celular, <a href="/celular">ligue aqui</a>.</p>}
         {ext === "celular" && res?.leitura?.parcial && <p className="aviso">Relatório do celular: traz nota, avaliações, respostas, site e concorrentes. Descrição, serviços, fotos e postagens saem no computador, com a extensão.</p>}
         {erro && <p className="aviso erro">{erro}</p>}
-        {lista && !lista.length && <p className="aviso">Não achei essa empresa. Tente o nome completo com a cidade.</p>}
+        {lista && !res && !lista.length && <p className="aviso">Não achei essa empresa. Tente o nome completo com a cidade.</p>}
       </div>
-      {!!lista?.length && <section className="escolha nao-imprime"><h2>Qual delas?</h2>
-        {lista.map((c) => <button key={c.id} type="button" disabled={!!fase} onClick={() => analisar(c.id)}><b>{c.nome}</b><small>{[c.categoria, c.endereco].filter(Boolean).join(" · ")}</small></button>)}
-      </section>}
+      {!!lista?.length && <div hidden={!!res}><ListaEmpresas lista={lista} sites={sites} ocupado={!!fase} abrir={(id) => { rolagem.current = scrollY; analisar(id, undefined, porNicho(mais.busca, lista.length)); }} mais={bairro} buscarMais={buscarMais} aviso={mais.aviso} /></div>}
 
       {res && <div ref={topo}>
+        {!!lista?.length && <p className="voltar nao-imprime"><button type="button" className="btn ghost" disabled={!!fase} onClick={() => { setRes(null); setErro(""); setTimeout(() => scrollTo(0, rolagem.current), 50); }}>Voltar para as {lista.length} empresas</button></p>}
         {res.demo && <p className="aviso nao-imprime">Modo demonstração: a empresa abaixo é fictícia.</p>}
         <section className="painel nao-imprime">
           <div className="linha">

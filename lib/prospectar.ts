@@ -5,8 +5,8 @@ import type { Lida } from "./ponte";
 export const MODOS = { site: "Sem site próprio", gmn: "Google Meu Negócio fraco" } as const;
 export type Modo = keyof typeof MODOS;
 export const QUANTOS = 20;
-export type Achado = { id: string; nome: string; endereco: string; cidade: string; url: string; tel: string; link: string; nota: number | null; avaliacoes: number; fotos: number | null; horario: boolean; lat: number | null; lng: number | null };
-export type Prospecto = LeadNovo & { endereco: string; falhas: string[]; gancho: string };
+export type Achado = { id: string; nome: string; endereco: string; cidade: string; url: string; tel: string; link: string; nota: number | null; avaliacoes: number; fotos: number | null; horario: boolean; lat: number | null; lng: number | null; categoria?: string };
+export type Prospecto = LeadNovo & { endereco: string; link: string; categoria: string; falhas: string[]; gancho: string };
 export type Prospeccao = { demo: boolean; modo: Modo; vistos: number; mediana: number; lista: Prospecto[] };
 
 const limpo = (s: string) => simples(s).trim();
@@ -36,15 +36,18 @@ export function fraquezas(a: Achado, med: number): Ponto[] {
   return p;
 }
 const soma = (p: Ponto[]) => p.reduce((s, x) => s + x[0], 0);
+/** Pontos que já contam como perfil fraco. */
+const FRACO = 2;
+export const perfilFraco = (p: Ponto[]) => soma(p) >= FRACO;
 /** Escolhe os melhores para a busca pedida, sem repetir quem já está no funil. */
 export function escolher(todos: Achado[], modo: Modo, cidade: string, jaTem: Set<string>): { vistos: number; mediana: number; lista: Prospecto[] } {
   const unicos = [...new Map(todos.map((a) => [a.id, a])).values()], base = daCidade(unicos, cidade), med = mediana(base.map((a) => a.avaliacoes)) ?? 0;
-  const l = base.filter((a) => !jaTem.has(a.id)).map((a) => ({ a, p: modo === "site" ? faltaSite(a) : fraquezas(a, med) })).filter((x) => (modo === "site" ? x.p.length > 0 : soma(x.p) >= 2));
+  const l = base.filter((a) => !jaTem.has(a.id)).map((a) => ({ a, p: modo === "site" ? faltaSite(a) : fraquezas(a, med) })).filter((x) => (modo === "site" ? x.p.length > 0 : perfilFraco(x.p)));
   // Quem tem telefone vem antes, porque dá para abordar. Sem site: mais avaliações primeiro, sinal de empresa com movimento. Perfil fraco: o mais fraco primeiro.
   l.sort((x, y) => Number(Boolean(y.a.tel)) - Number(Boolean(x.a.tel)) || (modo === "gmn" ? soma(y.p) - soma(x.p) : 0) || y.a.avaliacoes - x.a.avaliacoes);
   return { vistos: base.length, mediana: med, lista: l.slice(0, QUANTOS).map(({ a, p }) => {
     const o = [...p].sort((x, y) => y[0] - x[0]);
-    return { id: a.id, nome: a.nome.slice(0, 200), nicho: "", url: a.url, tel: a.tel, nota: a.nota, avaliacoes: a.avaliacoes, site: faltaSite(a).length === 0, endereco: a.endereco, falhas: o.map((x) => x[1]), gancho: o.slice(0, 2).map((x) => x[2]).join(" e ") };
+    return { id: a.id, nome: a.nome.slice(0, 200), nicho: "", url: a.url, tel: a.tel, nota: a.nota, avaliacoes: a.avaliacoes, site: faltaSite(a).length === 0, endereco: a.endereco, link: a.link, categoria: a.categoria ?? "", falhas: o.map((x) => x[1]), gancho: o.slice(0, 2).map((x) => x[2]).join(" e ") };
   }) };
 }
 type Quadra = { low: { latitude: number; longitude: number }; high: { latitude: number; longitude: number } };
@@ -57,12 +60,22 @@ export function quadrantes(l: Achado[]): Quadra[] {
 }
 
 /** Empresa lida pela extensão na lista do Google Maps, no mesmo formato da API. */
-export const daExtensao = (e: Lida): Achado => ({ id: e.id, nome: e.nome, endereco: e.endereco, cidade: lerEndereco(e.endereco).cidade, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.nome)}&query_place_id=${e.id}`, tel: e.telefone, link: e.site, nota: e.nota, avaliacoes: e.avaliacoes, fotos: e.fotos, horario: e.horario, lat: e.lat, lng: e.lng });
+export const daExtensao = (e: Lida): Achado => ({ id: e.id, nome: e.nome, endereco: e.endereco, cidade: lerEndereco(e.endereco).cidade, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.nome)}&query_place_id=${e.id}`, tel: e.telefone, link: e.site, nota: e.nota, avaliacoes: e.avaliacoes, fotos: e.fotos, horario: e.horario, lat: e.lat, lng: e.lng, categoria: e.categorias[0] ?? "" });
 /** Bairros que mais aparecem nos endereços, para continuar a busca além dos 20 resultados de cada lista. */
 export function bairros(l: Achado[], cidade: string): string[] {
   const m = new Map<string, number>();
   for (const a of daCidade(l, cidade)) { const b = / - ([^,]+?), [^,]+ - [A-Z]{2}(?:,|$)/.exec(a.endereco)?.[1]?.split(" - ").at(-1)?.trim(); if (b && !/\d/.test(b)) m.set(b, (m.get(b) ?? 0) + 1); }
   return [...m].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+}
+/** A cidade que mais aparece na lista. */
+export function cidadePrincipal(l: Achado[]): string {
+  const m = new Map<string, number>(); for (const a of l) if (a.cidade) m.set(a.cidade, (m.get(a.cidade) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+/** "corretor em Barra Velha" vira "corretor em Centro, Barra Velha", para a lista passar das 20 empresas que o Google mostra. */
+export function buscaNoBairro(busca: string, bairro: string, cidade: string): string {
+  const i = cidade ? simples(busca.normalize("NFC")).lastIndexOf(simples(cidade)) : -1, b = busca.normalize("NFC");
+  return i < 0 ? `${b.trim()} ${bairro}${cidade ? `, ${cidade}` : ""}` : `${b.slice(0, i)}${bairro}, ${b.slice(i)}`;
 }
 /** Busca o nicho na cidade e depois bairro por bairro, até juntar 20 que se encaixam. No máximo 6 listas, para não cansar o Google. */
 export async function varrerExtensao(nicho: string, cidade: string, modo: Modo, jaTem: Set<string>, buscar: (termo: string) => Promise<Lida[]>, aoAndar: (vistos: number) => void): Promise<Prospeccao> {

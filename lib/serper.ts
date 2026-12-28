@@ -39,8 +39,8 @@ export function lerLugares(d: O): Lugar[] {
 }
 const mapsDe = (l: Lugar) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.nome)}&query_place_id=${l.id}`;
 export const lista = async (chave: string, q: string, ponto?: { lat: number; lng: number; zoom?: number }) => lerLugares(await pedir("maps", chave, { q, ...(ponto ? { ll: `@${ponto.lat.toFixed(6)},${ponto.lng.toFixed(6)},${ponto.zoom ?? 15}z` } : {}) }));
-export const candidatos = (l: Lugar[]): Candidato[] => l.slice(0, 8).map((p) => ({ id: p.id, nome: p.nome, endereco: p.endereco, categoria: p.categorias[0] ?? "" }));
-export const paraAchado = (p: Lugar): Achado => ({ id: p.id, nome: p.nome, endereco: p.endereco, cidade: lerEndereco(p.endereco).cidade, url: mapsDe(p), tel: p.telefone, link: p.site, nota: p.nota, avaliacoes: p.avaliacoes, fotos: null, horario: p.horario, lat: p.lat, lng: p.lng });
+export const candidatos = (l: Lugar[]): Candidato[] => l.slice(0, 40).map((p) => ({ id: p.id, nome: p.nome, endereco: p.endereco, categoria: p.categorias[0] ?? "", achado: paraAchado(p) }));
+export const paraAchado = (p: Lugar): Achado => ({ id: p.id, nome: p.nome, endereco: p.endereco, cidade: lerEndereco(p.endereco).cidade, url: mapsDe(p), tel: p.telefone, link: p.site, nota: p.nota, avaliacoes: p.avaliacoes, fotos: null, horario: p.horario, lat: p.lat, lng: p.lng, categoria: p.categorias[0] ?? "" });
 export function lerAvaliacoes(d: O, agora = Date.now()): Aval[] {
   return (Array.isArray(d.reviews) ? (d.reviews as O[]) : []).flatMap((r) => { const t = Date.parse(txt(r?.isoDate, 40)), e = nu(r?.rating); return Number.isFinite(t) && e ? [{ dias: Math.max(0, Math.floor((agora - t) / 864e5)), estrelas: e, respondida: Boolean(r.response), texto: txt(r.snippet, 220) }] : []; });
 }

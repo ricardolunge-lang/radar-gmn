@@ -4,6 +4,7 @@ import { ehRede, mediana, num, type Candidato } from "@/lib/analise";
 import { api } from "@/lib/api";
 import { fraquezas, perfilFraco, type Achado } from "@/lib/prospectar";
 import type { ResumoSite } from "@/lib/site";
+import { BotaoPrevia } from "./previa";
 
 type Leitura = ResumoSite | "lendo";
 type Alvo = Pick<Achado, "id" | "nome" | "endereco" | "tel" | "link" | "categoria">;
@@ -64,7 +65,7 @@ export function ListaEmpresas({ lista, sites, ocupado, abrir, mais, buscarMais, 
       return <article key={c.id} className="empresa"><div><h3>{c.nome}</h3><small>{[c.categoria, c.endereco].filter(Boolean).join(" · ")}</small>
         <dl><dt>Google</dt><dd><span className="situacao"><span className={`score ${perfilFraco(p) ? "baixo" : p.length ? "medio" : "alto"}`}>{a.nota === null ? "Sem nota" : `Nota ${num(a.nota)}`}, {a.avaliacoes} {a.avaliacoes === 1 ? "avaliação" : "avaliações"}</span>{p.length > 0 && <span className="motivo">{p.map((x) => x[1]).join(". ")}.</span>}</span></dd>
           <dt>Site</dt><dd>{s && <SiteDe s={s} />}</dd></dl></div>
-        <div className="abrir"><button type="button" disabled={ocupado} onClick={() => abrir(c.id)}>Relatório completo</button>{url && <a href={url} target="_blank" rel="noreferrer">{s !== "lendo" && s?.estado === "rede" ? "Abrir o link" : "Abrir o site"}</a>}{web(a.url) && <a href={a.url} target="_blank" rel="noreferrer">Ver no Maps</a>}</div></article>; })}
+        <div className="abrir"><button type="button" disabled={ocupado} onClick={() => abrir(c.id)}>Relatório completo</button><BotaoPrevia className="btn ghost" de={{ ...a, categoria: a.categoria || c.categoria }} />{url && <a href={url} target="_blank" rel="noreferrer">{s !== "lendo" && s?.estado === "rede" ? "Abrir o link" : "Abrir o site"}</a>}{web(a.url) && <a href={a.url} target="_blank" rel="noreferrer">Ver no Maps</a>}</div></article>; })}
     {(mais || aviso) && <div className="mais">{mais && <button type="button" className="btn ghost" disabled={ocupado} onClick={buscarMais}>{ocupado ? "Aguarde…" : `Buscar mais em ${mais}`}</button>}{aviso && <p className="dica" aria-live="polite">{aviso}</p>}</div>}
   </section>;
 }

@@ -16,6 +16,7 @@ import { dataBr } from "@/componentes/antesdepois";
 import { ListaEmpresas, usarSites } from "@/componentes/empresas";
 import { GradeVista, Legenda, Regioes } from "@/componentes/grade";
 import { Menu } from "@/componentes/menu";
+import { BotaoPrevia } from "@/componentes/previa";
 import { RelatorioCliente } from "@/componentes/cliente";
 import { RelatorioTrabalho } from "@/componentes/trabalho";
 import "@/componentes/analise.css";
@@ -206,6 +207,7 @@ export default function Analise() {
               <button type="button" aria-pressed={modo === "cliente"} onClick={() => setModo("cliente")}>Para o cliente</button>
             </div>
             <button type="button" onClick={pdf} disabled={medindo}>Salvar em PDF</button>
+            <BotaoPrevia className="btn ghost" de={{ nome: res.perfil.nome, categoria: res.perfil.categoria, cidade: res.perfil.cidade, endereco: res.perfil.endereco, tel: res.perfil.telefone, nota: res.perfil.nota, avaliacoes: res.perfil.avaliacoes, url: res.perfil.mapsUrl, servicos: res.leitura?.servicos.map((s) => s[0]), descricao: res.leitura?.descricao, opinioes: res.leitura?.destaque, quem: marca.nome }} />
           </div>
           {res.perfil.lat !== null && <form className="linha" onSubmit={(e) => { e.preventDefault(); medir(res, termo, espaco); }}>
             <div className="cresce"><label htmlFor="t">Posição na cidade: o que o cliente pesquisa</label><input id="t" value={termo} maxLength={100} onChange={(e) => setTermo(e.target.value)} placeholder="ex: clínica de estética" required /></div>

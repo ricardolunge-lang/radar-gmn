@@ -1,6 +1,7 @@
 import { outrasBuscas, termoDoCliente } from "../lib/termos";
 import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
+import { contatoDe, montarPrevia, previaValida, ramoDe } from "../lib/previa";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
@@ -225,4 +226,19 @@ test("lista de empresas: continua a busca por bairro na mesma cidade", () => {
   assert.equal(buscaNoBairro("corretor em barra velha", "Centro", "Barra Velha"), "corretor em Centro, barra velha");
   assert.equal(buscaNoBairro("pão em São José SC", "Kobrasol", "São José"), "pão em Kobrasol, São José SC");
   assert.equal(buscaNoBairro("corretor", "Centro", "Barra Velha"), "corretor Centro, Barra Velha");
+});
+test("prévia do site: ramo, dados do link e contato", () => {
+  const foto = (nome: string, categoria = "", nicho = "") => ramoDe({ nome, categoria, nicho }).foto;
+  assert.equal(foto("CRZ Corretor de Imóveis", "Construtora", "imobiliária"), "imoveis");
+  assert.equal(foto("Agropecuária Icaraí", "", "imobiliária barra velha"), "pet");
+  assert.equal(foto("JC Diversa Corretora e Administradora de Seguros"), "escritorio");
+  assert.equal(foto("Studio Ana Cunha", "Clínica de estética"), "beleza");
+  assert.equal(foto("Casa Bela", "Loja de decoração"), "loja");
+  assert.equal(foto("Zé", "", "barbearia barra velha"), "barbearia");
+  assert.equal(foto("Fulano"), "");
+  const p = montarPrevia({ nome: "Zonta Imóveis", endereco: "R. Lourival Galdino de Borba, 89 - Centro, Barra Velha - SC, 88390-000", tel: "(47) 3457-1788", nota: 5, avaliacoes: 1, url: "https://evil.example/", opinioes: [{ estrelas: 5, texto: "Atendimento muito bom, recomendo a todos." }, { estrelas: 2, texto: "Não gostei nem um pouco do atendimento." }] });
+  assert.equal(p.titulo, "Seu próximo endereço em Barra Velha"); assert.equal(p.url, ""); assert.equal(p.opinioes.length, 1); assert.ok(previaValida(p));
+  assert.ok(previaValida(montarPrevia({ nome: "x".repeat(400), tel: null, nota: null, avaliacoes: 0, descricao: "palavra ".repeat(300), servicos: Array(20).fill(0).map((_, i) => `${i} ${"s".repeat(200)}`) })));
+  assert.ok(!previaValida({ ...p, url: "javascript:alert(1)" })); assert.ok(!previaValida({ ...p, foto: "../x" })); assert.ok(!previaValida({ ...p, cor: "toString" }));
+  assert.equal(contatoDe("(47) 99677-9943").href, "https://wa.me/5547996779943"); assert.equal(contatoDe("+55 47 99677-9943").tipo, "zap"); assert.equal(contatoDe("(47) 3457-1788").tipo, "fone"); assert.equal(contatoDe("").tipo, "");
 });

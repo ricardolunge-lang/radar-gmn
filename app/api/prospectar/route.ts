@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   try {
     const serper = await chaveSerper().catch(() => ""), faltam = (x: Achado[]) => escolher(x, m, cidade, tem, nicho).lista.length < QUANTOS;
     const l = serper ? await varrerSerper(nicho.trim(), cidade.trim(), serper, (x) => bairros(x, cidade), faltam) : chave ? await varrer(nicho.trim(), cidade.trim(), chave, faltam) : ACHADOS_DEMO;
-    const r: Prospeccao = { demo: !chave && !serper, modo: m, ...escolher(l, m, cidade, tem, nicho) };
+    const r: Prospeccao = { demo: !chave && !serper, modo: m, ...escolher(l, m, cidade, tem, l === ACHADOS_DEMO ? "" : nicho) }; // as empresas de demonstração não têm ramo
     return NextResponse.json(r);
   } catch (e) { return NextResponse.json({ erro: (e as Error).message }, { status: 502 }); }
 }

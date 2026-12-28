@@ -65,6 +65,6 @@ export function ListaEmpresas({ lista, sites, ocupado, abrir, mais, buscarMais, 
         <dl><dt>Google</dt><dd><span className="situacao"><span className={`score ${perfilFraco(p) ? "baixo" : p.length ? "medio" : "alto"}`}>{a.nota === null ? "Sem nota" : `Nota ${num(a.nota)}`}, {a.avaliacoes} {a.avaliacoes === 1 ? "avaliação" : "avaliações"}</span>{p.length > 0 && <span className="motivo">{p.map((x) => x[1]).join(". ")}.</span>}</span></dd>
           <dt>Site</dt><dd>{s && <SiteDe s={s} />}</dd></dl></div>
         <div className="abrir"><button type="button" disabled={ocupado} onClick={() => abrir(c.id)}>Relatório completo</button>{url && <a href={url} target="_blank" rel="noreferrer">{s !== "lendo" && s?.estado === "rede" ? "Abrir o link" : "Abrir o site"}</a>}{web(a.url) && <a href={a.url} target="_blank" rel="noreferrer">Ver no Maps</a>}</div></article>; })}
-    {(mais || aviso) && <div className="mais">{mais && <button type="button" className="btn ghost" disabled={ocupado} onClick={buscarMais}>{ocupado ? "Aguarde…" : `Buscar mais em ${mais}`}</button>}{aviso && <p className="dica" aria-live="polite">{aviso}</p>}</div>}
+    {(mais || aviso) && <div className="mais">{mais && <button type="button" className="btn ghost" disabled={ocupado} onClick={buscarMais}>{ocupado ? "Aguarde…" : mais}</button>}{aviso && <p className="dica" aria-live="polite">{aviso}</p>}</div>}
   </section>;
 }

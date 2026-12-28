@@ -10,7 +10,7 @@ import { extensaoVelha, pedir, temExtensao, type Lida } from "@/lib/ponte";
 import { aproveitar, pontos, poucoDisputada, termoDeBusca } from "@/lib/grade";
 import { pontosNaAgua } from "@/lib/mapa";
 import { outrasBuscas, termoDoCliente } from "@/lib/termos";
-import { bairros, buscaNoBairro, cidadePrincipal, daCidade, daExtensao } from "@/lib/prospectar";
+import { bairros, buscaNoBairro, candidatosDoRamo, cidadePrincipal, daBusca, daExtensao, ehNicho, montarBusca } from "@/lib/prospectar";
 import { juntar, type Empresa } from "@/lib/quadro";
 import { dataBr } from "@/componentes/antesdepois";
 import { ListaEmpresas, usarSites } from "@/componentes/empresas";
@@ -27,13 +27,14 @@ function guardarMedida(id: string, g: Grade) {
   const { [id]: _, ...resto } = lerMedidas();
   try { localStorage.setItem("posicoes", JSON.stringify(Object.fromEntries([...Object.entries(resto).slice(-59), [id, g]]))); } catch { /* sem armazenamento */ }
 }
-/** "corretor em Barra Velha" é busca de nicho e vale como termo do mapa. Nome de empresa, não. */
-const porNicho = (busca: string, quantas: number) => (quantas >= 5 && /\S em \S/i.test(busca) ? busca : "");
+const QUANTAS = [10, 15, 20];
+type Mais = { busca: string; nicho: string; ramo: string; primeira: Candidato[]; cidade: string; cheia: boolean; feitos: string[]; resto: Candidato[]; aviso: string };
 const PADRAO: Marca = { nome: "Braza Labz", contato: "", logo: "" };
 export default function Analise() {
   const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<Candidato[] | null>(null);
-  const [mais, setMais] = useState<{ busca: string; feitos: string[]; aviso: string }>({ busca: "", feitos: [], aviso: "" });
+  const [onde, setOnde] = useState(""), [quantas, setQuantas] = useState(20);
+  const [mais, setMais] = useState<Mais>({ busca: "", nicho: "", ramo: "", primeira: [], cidade: "", cheia: false, feitos: [], resto: [], aviso: "" });
   const { sites, lerSites } = usarSites();
   const [res, setRes] = useState<Resultado | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
@@ -65,7 +66,7 @@ export default function Analise() {
     setExt(temExtensao() ? "sim" : extensaoVelha() ? "velha" : "nao");
     if (!temExtensao()) api<{ ligado: boolean }>("/api/conexao").then((x) => { if (x.ligado) setExt("celular"); }).catch(() => {}); // sem senha ou sem conexão: segue o aviso
     const q = new URLSearchParams(location.search), id = q.get("id"), b = q.get("busca");
-    if (id && /^[\w-]{3,300}$/.test(id)) analisar(id, undefined, q.get("termo") ?? ""); else if (b) { setBusca(b); achar(b); }
+    if (id && /^[\w-]{3,300}$/.test(id)) analisar(id, undefined, q.get("termo") ?? ""); else if (b) { const m = /^(\S.*?) em (\S.*)$/i.exec(b.trim()), [o, c] = m && !/^https?:/i.test(b) ? [m[1], m[2].slice(0, 80)] : [b, ""]; setBusca(o); setOnde(c); achar(o, c); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   function salvarMarca(m: Marca) { setMarca(m); try { localStorage.setItem("marca", JSON.stringify(m)); } catch { /* sem armazenamento */ } }
@@ -74,23 +75,39 @@ export default function Analise() {
     if (!temExtensao() || /^https?:/i.test(q.trim())) return (await api<{ empresas: Candidato[] }>("/api/empresas", { busca: q })).empresas;
     return (await pedir<Lida[]>("buscar", { termo: q })).filter((e) => !e.fechado).map((e): Candidato => ({ id: e.id, nome: e.nome, endereco: e.endereco, categoria: e.categorias[0] ?? "", achado: daExtensao(e) }));
   }
-  const achados = useMemo(() => (lista ?? []).flatMap((c) => (c.achado ? [c.achado] : [])), [lista]), cidade = cidadePrincipal(achados);
-  // lista curta já mostrou tudo o que o Google tinha
-  const bairro = achados.length < 15 ? undefined : bairros(achados, cidade).find((b) => !mais.feitos.includes(b));
+  const bairro = mais.cheia ? bairros([...(lista ?? []), ...mais.resto].flatMap((c) => c.achado ?? []), mais.cidade).find((b) => !mais.feitos.includes(b)) : undefined;
+  /** Põe empresas na tela e começa a ler os sites só delas. */
+  function mostrar(antes: Candidato[], novas: Candidato[]) { setLista([...antes, ...novas]); lerSites(novas.flatMap((c) => c.achado ?? [])); }
+  /** Repete a busca num bairro e devolve só quem é novo e da mesma cidade. */
+  async function noBairro(q: string, b: string, cid: string, tem: Candidato[], ramo: string, primeira: Candidato[]) {
+    const ja = new Set(tem.map((c) => c.id));
+    const l = daBusca((await listar(buscaNoBairro(q, b, cid))).filter((c) => c.achado && !ja.has(c.id)), cid, "");
+    return ramo ? candidatosDoRamo(l, ramo, primeira) : l;
+  }
   async function buscarMais() {
-    if (!bairro || !lista) return;
+    if (!lista) return;
+    if (mais.resto.length) { const l = mais.resto.slice(0, quantas); mostrar(lista, l); setMais({ ...mais, resto: mais.resto.slice(quantas), aviso: "" }); return; }
+    if (!bairro) return;
     setErro(""); setFase("buscando");
     try {
-      const ja = new Set(lista.map((c) => c.id)), novas = (await listar(buscaNoBairro(mais.busca, bairro, cidade))).filter((c) => c.achado && !ja.has(c.id)), certas = new Set(daCidade(novas.map((c) => c.achado!), cidade).map((a) => a.id)), l = novas.filter((c) => certas.has(c.id));
-      setLista([...lista, ...l]); lerSites(l.map((c) => c.achado!));
-      setMais({ ...mais, feitos: [...mais.feitos, bairro], aviso: l.length ? `${l.length} ${l.length === 1 ? "empresa nova" : "empresas novas"} em ${bairro}.` : `Nenhuma empresa nova em ${bairro}.` });
+      const l = await noBairro(mais.busca, bairro, mais.cidade, lista, mais.ramo, mais.primeira);
+      mostrar(lista, l); setMais({ ...mais, feitos: [...mais.feitos, bairro], aviso: l.length ? `${l.length} ${l.length === 1 ? "empresa nova" : "empresas novas"} em ${bairro}.` : `Nenhuma empresa nova em ${bairro}.` });
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
-  async function achar(q: string) {
+  async function achar(oque: string, onde: string) {
     setErro(""); setFase("buscando"); setRes(null); setLista(null);
     try {
-      const l = await listar(q);
-      if (l.length === 1) await analisar(l[0].id); else { setLista(l); setMais({ busca: q, feitos: [], aviso: "" }); lerSites(l.flatMap((c) => (c.achado ? [c.achado] : []))); }
+      const q = montarBusca(oque, onde), bruta = await listar(q), cid = onde.trim() || cidadePrincipal(bruta.flatMap((c) => c.achado ?? [])), cheia = bruta.length >= 15; // lista curta já mostrou tudo o que o Google tinha
+      const feitos: string[] = [], ramo = onde.trim() && ehNicho(oque, bruta) ? oque : "", certas = onde.trim() ? daBusca(bruta, cid, oque) : bruta, doMesmo = ramo ? candidatosDoRamo(certas, ramo, bruta) : certas;
+      const l = doMesmo.length ? [...doMesmo] : certas;
+      // com as vizinhas de fora, pode faltar gente: completa por bairro, no máximo 3 listas a mais
+      while (cheia && onde.trim() && l.length < quantas && feitos.length < 3) {
+        const b = bairros(l.flatMap((c) => c.achado ?? []), cid).find((x) => !feitos.includes(x)); if (!b) break; feitos.push(b);
+        try { l.push(...(await noBairro(q, b, cid, l, ramo, bruta))); } catch { break; } // o que já foi achado continua valendo
+      }
+      if (l.length === 1 && (!ramo || bruta.length === 1)) return await analisar(l[0].id);
+      mostrar([], l.slice(0, quantas));
+      setMais({ busca: q, nicho: onde.trim() ? ramo : / em /i.test(q) && ehNicho(q, l) ? q : "", ramo, primeira: bruta.slice(0, 20), cidade: cid, cheia, feitos, resto: l.slice(quantas), aviso: onde.trim() && l.length && l.length < quantas ? `O Google mostrou só ${l.length} em ${onde.trim()}.` : "" });
     } catch (x) { setErro((x as Error).message); } finally { setFase(""); }
   }
   async function analisar(id: string, siteManual?: string, nicho = "") {
@@ -179,22 +196,25 @@ export default function Analise() {
     window.print(); document.title = t;
   }
 
+  const ehLink = /^https?:/i.test(busca.trim()); // link do Maps já traz o lugar
   return (
     <main className="wrap analise">
       <Menu aba="/" />
-      <form className="busca nao-imprime" onSubmit={(e) => { e.preventDefault(); achar(busca); }}>
-        <div><label htmlFor="b">Empresa e cidade</label>
-          <input id="b" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="ex: Padaria Central Barra Velha" required /></div>
-        <button disabled={!!fase}>{fase === "buscando" ? "Buscando…" : fase === "analisando" ? "Analisando…" : "Analisar"}</button>
+      <form className="busca nao-imprime" onSubmit={(e) => { e.preventDefault(); achar(busca, ehLink ? "" : onde); }}>
+        <div><label htmlFor="b">Nome ou nicho</label>
+          <input id="b" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="ex: corretor de imóveis" required /></div>
+        <div><label htmlFor="ci">Cidade</label><input id="ci" value={onde} maxLength={80} onChange={(e) => setOnde(e.target.value)} placeholder="ex: Barra Velha, SC" required={!ehLink} /></div>
+        <div><label htmlFor="qt">Quantas</label><select id="qt" value={quantas} onChange={(e) => setQuantas(Number(e.target.value))}>{QUANTAS.map((n) => <option key={n} value={n}>{n} empresas</option>)}</select></div>
+        <button disabled={!!fase}>{fase === "buscando" ? "Buscando…" : fase === "analisando" ? "Analisando…" : "Buscar"}</button>
       </form>
       <div aria-live="polite" className="nao-imprime">
         {fase === "analisando" && <p className="aviso">{etapa || "Lendo o perfil, o site e os concorrentes…"}{ext === "sim" && " Uma aba do Google abre e fecha sozinha. Não precisa mexer nela."}</p>}
         {(ext === "nao" || ext === "velha") && !res && <p className="aviso">{ext === "velha" ? "Sua extensão é a versão antiga, que não lê tudo." : "Neste navegador a leitura é parcial."} <a href="/extensao">{ext === "velha" ? "Atualize a extensão" : "Instale a extensão"}</a> para ler o perfil inteiro sozinho. No celular, <a href="/celular">ligue aqui</a>.</p>}
         {ext === "celular" && res?.leitura?.parcial && <p className="aviso">Relatório do celular: traz nota, avaliações, respostas, site e concorrentes. Descrição, serviços, fotos e postagens saem no computador, com a extensão.</p>}
         {erro && <p className="aviso erro">{erro}</p>}
-        {lista && !res && !lista.length && <p className="aviso">Não achei essa empresa. Tente o nome completo com a cidade.</p>}
+        {lista && !res && !lista.length && <p className="aviso">Não achei essa empresa. Confira o nome ou o nicho e a cidade.</p>}
       </div>
-      {!!lista?.length && <div hidden={!!res}><ListaEmpresas lista={lista} sites={sites} ocupado={!!fase} abrir={(id) => { rolagem.current = scrollY; analisar(id, undefined, porNicho(mais.busca, lista.length)); }} mais={bairro} buscarMais={buscarMais} aviso={mais.aviso} /></div>}
+      {!!lista?.length && <div hidden={!!res}><ListaEmpresas lista={lista} sites={sites} ocupado={!!fase} abrir={(id) => { rolagem.current = scrollY; analisar(id, undefined, mais.nicho); }} mais={mais.resto.length ? `Mostrar mais ${Math.min(quantas, mais.resto.length)}` : bairro && `Buscar mais em ${bairro}`} buscarMais={buscarMais} aviso={mais.aviso} /></div>}
 
       {res && <div ref={topo}>
         {!!lista?.length && <p className="voltar nao-imprime"><button type="button" className="btn ghost" disabled={!!fase} onClick={() => { setRes(null); setErro(""); setTimeout(() => scrollTo(0, rolagem.current), 50); }}>Voltar para as {lista.length} empresas</button></p>}

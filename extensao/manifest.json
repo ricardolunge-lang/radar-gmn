@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Análise Braza",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Lê sozinha os perfis do Google e manda para o sistema Análise Braza.",
   "icons": { "16": "icone16.png", "48": "icone48.png", "128": "icone128.png" },
   "action": { "default_popup": "painel.html", "default_title": "Análise Braza" },

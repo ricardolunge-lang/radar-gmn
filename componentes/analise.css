@@ -145,3 +145,4 @@
 .grades .mapa.ruas { padding: 0; } .grades .mapa.ruas .pt { font-size: 11px; } .grades .mapa.ruas .etq { display: none; } .grades .frase { font-size: 14px; }
 @media (max-width: 640px) { .mapa.ruas { padding: 0; } .mapa.ruas .pt { width: 11.5%; } .mapa.ruas .pt.aqui { width: 14%; } .mapa.ruas .etq { transform: translate(-50%, calc(-100% - 27px)); } }
 @media print { .mapa.ruas { max-width: 430px; } .mapa.ruas .pt { font-size: 12px; } }
+.buscas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; } .buscas .btn { padding: 8px 12px; font-size: 14px; }

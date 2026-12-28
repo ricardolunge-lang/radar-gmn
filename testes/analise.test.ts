@@ -1,3 +1,4 @@
+import { outrasBuscas, termoDoCliente } from "../lib/termos";
 import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
 import test from "node:test";
@@ -7,7 +8,7 @@ import { barrado, itensSite, validarUrl, type Coleta } from "../lib/site";
 import { codificar, decodificar, itensDoCliente, montarDados } from "../lib/link";
 import { PASSOS } from "../lib/passos";
 import { recorte } from "../lib/mapa";
-import { aproveitar, explicarGrade, gradeValida, pontos, regioes, resumoGrade, termoDeBusca, type Grade } from "../lib/grade";
+import { aproveitar, explicarGrade, gradeValida, pontos, poucoDisputada, regioes, resumoGrade, termoDeBusca, type Grade } from "../lib/grade";
 import { juntar, marcasSalvas, quadroValido } from "../lib/quadro";
 import { contar, mesAntes, resumoMes, robo, vazia } from "../lib/cliques";
 import { gerarTermos, lerPlanilha, NICHOS } from "../lib/demanda";
@@ -196,4 +197,12 @@ test("posições: regiões, termo sem a cidade e medição reaproveitada", () =>
   assert.equal(termoDeBusca("clínica de estética São José", "São José"), "clínica de estética"); assert.equal(termoDeBusca("", "X"), ""); assert.equal(termoDeBusca("Pet shop", ""), "pet shop");
   const T = Date.parse("2026-12-24");
   assert.equal(aproveitar([undefined, g], "dentista", 1, T), g); assert.equal(aproveitar([g], "implante", 1, T), null); assert.equal(aproveitar([g], "dentista", 2, T), null); assert.equal(aproveitar([g], "dentista", 1, T + 5 * 864e5), null);
+});
+
+test("posições: busca que o cliente digita e aviso de busca sem disputa", () => {
+  for (const [c, t] of [["Agricultura e pecuária", "agropecuária"], ["Clínica odontológica", "dentista"], ["Loja de materiais de construção", "material de construção"], ["Estética automotiva", "lava rápido"], ["Museu", "museu"]]) assert.equal(termoDoCliente(c), t, c);
+  const o = outrasBuscas(["Agricultura e pecuária", "Pet Shop"], "agropecuária"); assert.ok(o.includes("pet shop") && !o.includes("agropecuária") && o.length <= 6);
+  const g: Grade = { termo: "x", espaco: 1, pos: Array(25).fill(1), data: "2026-12-28" };
+  assert.match(poucoDisputada(g)!, /^Deu 1º em todos/); assert.match(poucoDisputada({ ...g, vistas: 1 })!, /só 1 empresa por ponto/); assert.match(poucoDisputada({ ...g, vistas: 20 })!, /entre 20 empresas/);
+  assert.equal(poucoDisputada({ ...g, vistas: 20, pos: [2, ...Array(24).fill(1)] }), null); assert.ok(gradeValida({ ...g, vistas: 20 }));
 });

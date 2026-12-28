@@ -1,14 +1,15 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Candidato, Item, Resultado } from "@/lib/analise";
+import { mediana, type Candidato, type Item, type Resultado } from "@/lib/analise";
 import { api, ErroApi, lerQuadro, salvarQuadro, type Guardado } from "@/lib/api";
 import { total, type Demanda } from "@/lib/demanda";
 import type { Grade } from "@/lib/grade";
 import { codificar, montarDados } from "@/lib/link";
 import { juntarLeads, linkZap } from "@/lib/leads";
 import { extensaoVelha, pedir, temExtensao, type Lida } from "@/lib/ponte";
-import { aproveitar, pontos, termoDeBusca } from "@/lib/grade";
+import { aproveitar, pontos, poucoDisputada, termoDeBusca } from "@/lib/grade";
 import { pontosNaAgua } from "@/lib/mapa";
+import { outrasBuscas, termoDoCliente } from "@/lib/termos";
 import { juntar, type Empresa } from "@/lib/quadro";
 import { dataBr } from "@/componentes/antesdepois";
 import { GradeVista, Legenda, Regioes } from "@/componentes/grade";
@@ -80,11 +81,12 @@ export default function Analise() {
       setItens(r.itens);
       if (naTela.current !== r.perfil.id) {
         naTela.current = r.perfil.id; medicao.current++; setMedindo(false); setErroPos("");
-        const g = emp?.agora.grade, t = g?.termo ?? (termoDeBusca(nicho.slice(0, 200), r.perfil.cidade) || r.perfil.categoria.toLowerCase()).slice(0, 100), km = g?.espaco ?? 1;
+        const g = emp?.agora.grade, cat = r.perfil.categoria.toLowerCase(), pedida = termoDeBusca(nicho.slice(0, 200), r.perfil.cidade);
+        const t = g && g.termo !== cat ? g.termo : pedida && pedida !== cat ? pedida : termoDoCliente(cat), km = g?.espaco ?? 1;
         const pronta = r.demo ? null : aproveitar([g, lerMedidas()[r.perfil.id]], t, km);
         setTermo(t); setEspaco(km); setGrade(pronta);
-        // sozinho só com a extensão ou o Serper do dono (é quando há leitura): visitante sem eles não gasta a cota do Google
-        if (!pronta && t && r.perfil.lat !== null && (r.leitura || r.demo)) medir(r, t, km);
+        // sozinho só com a extensão: no celular o mapa gasta até 75 consultas do Serper, então o Ricardo preferiu pedir no botão
+        if (!pronta && t && r.perfil.lat !== null && (temExtensao() || r.demo)) medir(r, t, km);
       }
       setSalva(emp); setLevado(""); setCaptado(""); setRes(r); setLista(null); setSite("");
       setTimeout(() => topo.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -109,9 +111,9 @@ export default function Analise() {
       const extra = { lat: lat!, lng: lng!, ...(agua.length ? { agua } : {}) };
       let g: Grade;
       if (temExtensao()) {
-        const lidas = await pedir<number[]>("posicoes", { id, termo: t, pontos: terra.map((i) => pts[i]) }, (x) => { if (vale()) setPonto(x); }), pos: number[] = Array(pts.length).fill(0);
-        terra.forEach((i, k) => { pos[i] = lidas[k]; });
-        g = { termo: t, espaco: km, data: new Date().toLocaleDateString("sv-SE"), pos, ...extra };
+        const lidas = await pedir<number[] | { pos: number[]; vistas: number[] }>("posicoes", { id, termo: t, detalhe: true, pontos: terra.map((i) => pts[i]) }, (x) => { if (vale()) setPonto(x); }), pos: number[] = Array(pts.length).fill(0), l = Array.isArray(lidas) ? lidas : lidas.pos; // a extensão 2.0 devolve só as posições
+        terra.forEach((i, k) => { pos[i] = l[k]; });
+        g = { termo: t, espaco: km, data: new Date().toLocaleDateString("sv-SE"), pos, ...(Array.isArray(lidas) ? {} : { vistas: mediana(lidas.vistas)! }), ...extra };
       } else g = { ...(await api<Grade>("/api/posicao", { id, termo: t, lat, lng, espaco: km, pular: agua })), ...extra };
       if (!r.demo) guardarMedida(id, g);
       if (vale()) setGrade(g);
@@ -190,10 +192,13 @@ export default function Analise() {
           </form>}
           <div aria-live="polite">
             {medindo && <p className="aviso">{ponto || "Medindo as posições por região…"} O mapa entra no relatório sozinho, e aí os botões de enviar e salvar são liberados.{ext === "sim" && " As abas do Google fecham sozinhas."}</p>}
+            {grade && !medindo && poucoDisputada(grade) && <p className="aviso">{poucoDisputada(grade)}</p>}
             {erroPos && <p className="aviso erro">As posições por região não saíram. {erroPos}</p>}
             {res.perfil.lat === null && <p className="aviso">O Google não informou a localização desta empresa, então não dá para medir as posições por região.</p>}
-            {!medindo && !grade && !erroPos && res.perfil.lat !== null && !res.leitura && !res.demo && <p className="dica">As posições por região saem sozinhas com a <a href="/extensao">extensão</a> ou, no celular, depois de <a href="/celular">ligar aqui</a>.</p>}
+            {!medindo && !grade && !erroPos && res.perfil.lat !== null && res.leitura?.parcial && <p className="aviso">Falta o mapa das posições por região. Toque em <b>Ver posições</b> para ele entrar no relatório. Gasta até 75 consultas do Serper.</p>}
+            {!medindo && !grade && !erroPos && res.perfil.lat !== null && !res.leitura && !res.demo && <p className="dica">As posições por região saem sozinhas com a <a href="/extensao">extensão</a> ou, no celular, em Ver posições, depois de <a href="/celular">ligar aqui</a>.</p>}
           </div>
+          {res.perfil.lat !== null && !medindo && !res.demo && <div className="buscas" role="group" aria-label="Outras buscas para medir"><span>Medir outra busca:</span>{outrasBuscas(res.leitura?.categorias.length ? res.leitura.categorias : [res.perfil.categoria], grade?.termo ?? "").map((b) => <button type="button" className="btn ghost" key={b} onClick={() => { setTermo(b); medir(res, b, espaco); }}>{b}</button>)}</div>}
           {modo === "trabalho" && <div className="linha envio"><button type="button" onClick={levar} disabled={medindo || levado === "Salvando…"}>{salva ? "Atualizar no meu quadro" : "Levar para o meu quadro"}</button><button type="button" className="btn ghost" onClick={captar} disabled={captado === "Salvando…"}>Guardar em Captação</button>
             <p className="dica" aria-live="polite">{captado === "ok" ? <>Guardada. <a href="/captacao">Abrir a captação</a>. </> : captado === "senha" ? <><a href="/captacao" target="_blank">Entre na captação</a> uma vez neste aparelho e tente de novo. </> : captado && `${captado} `}{levado === "ok" ? <>Pronto. <a href={`/quadro?id=${encodeURIComponent(res.perfil.id)}`}>Abrir o quadro</a></> : levado === "senha" ? <><a href="/quadro" target="_blank">Entre no quadro</a> uma vez neste aparelho e tente de novo.</> : levado || (salva ? `No quadro desde ${dataBr(salva.antes.data)}.` : "Cada problema vira um cartão com o passo a passo.")}</p></div>}
           {modo === "cliente" && <>

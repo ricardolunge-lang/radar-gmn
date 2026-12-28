@@ -1,6 +1,6 @@
 import { simples } from "./analise";
 export const LADO = 5; // 5 x 5 pontos
-export type Grade = { termo: string; espaco: number; pos: number[]; data: string; lat?: number; lng?: number; agua?: number[] }; // pos 0 = fora dos 20 primeiros; agua = pontos que caem no mar ou em rio e não contam
+export type Grade = { termo: string; espaco: number; pos: number[]; data: string; lat?: number; lng?: number; agua?: number[]; vistas?: number }; // pos 0 = fora dos 20 primeiros; agua = pontos que caem no mar ou em rio e não contam; vistas = quantas empresas o Google mostrou num ponto típico
 /** Pontos de norte para sul e de oeste para leste. O do meio é a empresa. */
 export function pontos(lat: number, lng: number, km: number): { lat: number; lng: number }[] {
   const meio = (LADO - 1) / 2, dLat = km / 110.574, dLng = km / (111.32 * Math.cos((lat * Math.PI) / 180));
@@ -15,6 +15,7 @@ export function gradeValida(g: unknown): g is Grade {
   const x = g as Grade;
   return !!x && typeof x.termo === "string" && x.termo.length < 200 && typeof x.data === "string" && typeof x.espaco === "number" && Array.isArray(x.pos) && x.pos.length === LADO * LADO && x.pos.every((p) => Number.isInteger(p) && p >= 0 && p <= 20)
     && (x.lat === undefined || (Number.isFinite(x.lat) && Math.abs(x.lat) <= 85)) && (x.lng === undefined || (Number.isFinite(x.lng) && Math.abs(x.lng) <= 180))
+    && (x.vistas === undefined || (Number.isInteger(x.vistas) && x.vistas >= 0 && x.vistas <= 100))
     && (x.agua === undefined || (Array.isArray(x.agua) && x.agua.length <= 25 && x.agua.every((i) => Number.isInteger(i) && i >= 0 && i < 25)));
 }
 
@@ -44,4 +45,10 @@ const VALE = 7; // dias em que uma medição serve sem medir de novo
 /** A medição mais nova que ainda vale para esta busca. Evita gastar consultas ao reabrir a mesma empresa. */
 export function aproveitar(l: unknown[], termo: string, espaco: number, agora = Date.now()): Grade | null {
   return l.filter(gradeValida).filter((g) => g.termo === termo && g.espaco === espaco && agora - Date.parse(g.data) < VALE * 864e5).sort((a, b) => b.data.localeCompare(a.data))[0] ?? null;
+}
+/** Avisa quando o resultado é verdadeiro mas diz pouco: quase ninguém disputa a busca, ou deu 1º em tudo. */
+export function poucoDisputada(g: Grade): string | null {
+  const r = resumoGrade(g), v = g.vistas;
+  if (v !== undefined && v < 5 && r.top3) return `Nesta busca o Google mostrou só ${v} ${v === 1 ? "empresa" : "empresas"} por ponto. Ficar na frente aqui quer dizer pouco.`;
+  return g.pos.every((p, i) => p === 1 || g.agua?.includes(i)) ? `Deu 1º em todos os pontos${v === undefined ? ". Isso é comum quando poucas empresas disputam a busca" : `, entre ${v} empresas por ponto`}. Teste outra busca para ver onde ela perde.` : null;
 }

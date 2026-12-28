@@ -57,11 +57,11 @@ const FAZER = {
     return n;
   },
   /** Lugar da empresa na busca feita a partir de cada ponto. 0 = fora dos 20 primeiros. */
-  async posicoes(t, { id, termo, pontos }) {
+  async posicoes(t, { id, termo, pontos, detalhe }) {
     if (!idOk(id) || !Array.isArray(pontos) || pontos.length > 49) throw new Error("Pedido inválido.");
-    const pos = Array(pontos.length).fill(0); let prox = 0, n = 0;
-    await Promise.all([0, 1].map(async () => { const aba = await t.aba(); while (prox < pontos.length) { const i = prox++, l = await t.lista(aba, String(termo).slice(0, 100), pontos[i]); if (!l.length) throw new Error("O Google não mostrou resultados para essa busca."); pos[i] = l.slice(0, 20).findIndex((e) => e.id === id) + 1; t.diz({ etapa: `Medindo ponto ${++n} de ${pontos.length}…` }); } }));
-    return pos;
+    const pos = Array(pontos.length).fill(0), vistas = Array(pontos.length).fill(0); let prox = 0, n = 0;
+    await Promise.all([0, 1].map(async () => { const aba = await t.aba(); while (prox < pontos.length) { const i = prox++, l = await t.lista(aba, String(termo).slice(0, 100), pontos[i]); if (!l.length) throw new Error("O Google não mostrou resultados para essa busca."); vistas[i] = Math.min(20, l.length); pos[i] = l.slice(0, 20).findIndex((e) => e.id === id) + 1; t.diz({ etapa: `Medindo ponto ${++n} de ${pontos.length}…` }); } }));
+    return detalhe ? { pos, vistas } : pos;
   },
 };
 chrome.runtime.onConnect.addListener((porta) => {

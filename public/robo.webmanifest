@@ -1,0 +1,1 @@
+{ "name": "Robô de prospecção", "short_name": "Robô", "start_url": "/robo", "scope": "/", "display": "standalone", "background_color": "#070a1f", "theme_color": "#070a1f", "icons": [{ "src": "/icone128.png", "sizes": "128x128", "type": "image/png" }] }

@@ -25,6 +25,10 @@ export function soRamo(digitado: string, categorias: string[]): boolean {
   const conhecidas = simples([...categorias, ...DIGITA.map((x) => x[1]), ...Object.values(NICHOS).flat()].join(" ")).split(/[^a-z0-9]+/);
   return simples(digitado).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !VAGAS.test(w)).every((w) => conhecidas.some((c) => c.length > 2 && c.startsWith(w.slice(0, 6))));
 }
+/** Quem procura médico aceita qualquer especialidade. Dentista e veterinário têm nome parecido, mas são outro ramo. */
+const MEDICO = "clínica médica", MEDICAS = new Set([MEDICO, "dermatologista", "ginecologista", "pediatra"]);
+const ESPECIALIDADE = /cardiolog|ortoped|oftalmolog|psiquiatr|neurolog|urolog|nefrolog|endocrin|gastroenter|otorrino|reumatolog|oncolog|hematolog|geriatr|pneumolog|proctolog|angiolog|vascular|cirurgia(o)? plastic|clinico geral|\bmedica\b/;
+const ehMedico = (t: string) => { const g = familia(t); return g ? MEDICAS.has(g) : ESPECIALIDADE.test(simples(t)); };
 type Ramo = { nome: string; categorias: string[] };
 /**
  * Só as empresas do ramo pedido. O Google completa listas curtas com qualquer coisa que tenha perto: "imobiliária" num bairro pequeno traz agropecuária.
@@ -33,7 +37,7 @@ type Ramo = { nome: string; categorias: string[] };
 export function doRamo<T>(l: T[], nicho: string, ler: (x: T) => Ramo, primeira: T[] = l.slice(0, 20)): T[] {
   const f = familia(nicho), todas = simples(nicho).split(/[^a-z0-9]+/).filter((w) => w.length > 2), fortes = todas.filter((w) => !VAGAS.test(w)), raizes = (fortes.length ? fortes : todas).map((w) => w.slice(0, 6));
   if (!f && !raizes.length) return l;
-  const direto = ({ nome, categorias }: Ramo) => [nome, ...categorias].some((t) => (f && familia(t) === f) || simples(t).split(/[^a-z0-9]+/).some((w) => raizes.some((r) => w.startsWith(r))));
+  const direto = ({ nome, categorias }: Ramo) => f === MEDICO ? !["dentista", "veterinário"].includes(familia(categorias[0] ?? "") ?? "") && [nome, ...categorias].some((t) => ehMedico(t) || simples(t).split(/[^a-z0-9]+/).some((w) => raizes.some((r) => w.startsWith(r)))) : [nome, ...categorias].some((t) => (f && familia(t) === f) || simples(t).split(/[^a-z0-9]+/).some((w) => raizes.some((r) => w.startsWith(r))));
   const conta = new Map<string, number>(); if (!f && primeira.filter((x) => direto(ler(x))).length < 3) for (const x of primeira) { const c = ler(x).categorias[0]; if (c) conta.set(c, (conta.get(c) ?? 0) + 1); }
   return l.filter((x) => { const r = ler(x); return direto(r) || (conta.get(r.categorias[0]) ?? 0) >= 2; });
 }

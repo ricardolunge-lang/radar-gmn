@@ -1,4 +1,7 @@
+import { assinaturaValida } from "../lib/avisos";
+import { fazerFicha, INICIAL, mensagem, novoAlvo, paraLead, restantes, trabalhar, trocarAlvos, type Robo } from "../lib/robo";
 import { doRamo, outrasBuscas, termoDoCliente } from "../lib/termos";
+import type { ResumoSite } from "../lib/site";
 import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
 import { contatoDe, montarPrevia, previaValida, ramoDe } from "../lib/previa";
@@ -265,4 +268,45 @@ test("busca por ramo tira empresa de outro ramo e mantém quem tem categoria dif
   assert.equal(so("", barra).length, barra.length);
   const a = (id: string, nome: string, categoria: string): Achado => ({ id, nome, categoria, endereco: "", cidade: "Barra Velha", url: "", tel: "1", link: "", nota: 5, avaliacoes: 9, fotos: 9, horario: true, lat: null, lng: null });
   assert.deepEqual(escolher([a("1", "Agropecuária Icaraí", "Agricultura e pecuária"), a("2", "CRZ Corretor de Imóveis", "Construtora")], "site", "Barra Velha", new Set(), "imobiliária").lista.map((x) => x.id), ["2"]);
+});
+
+const medico = (id: string, o: Partial<Achado> = {}): Achado => ({ id, nome: `Dr. ${id}`, endereco: `R. A, ${id.length} - Centro, Barra Velha - SC, 88390-000`, cidade: "Barra Velha", url: "", tel: `(47) 9${String(1e7 + [...id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) % 8e7).slice(0, 4)}-${id.padStart(4, "0").slice(-4)}`, link: "", nota: 4.9, avaliacoes: 40, fotos: null, horario: true, lat: null, lng: null, categoria: "Médico", categorias: ["Médico"], ...o });
+const SEMSITE = { estado: "sem", url: "", falhas: [] as string[] } satisfies ResumoSite, montarRobo = (o: Partial<Robo> = {}): Robo => ({ ...structuredClone(INICIAL), ...o });
+
+test("médico aceita especialidades e deixa de fora dentista e veterinário", () => {
+  const so = (l: [string, string][]) => doRamo(l, "Médico", ([nome, c]) => ({ nome, categorias: [c] })).map((x) => x[0]);
+  assert.deepEqual(so([["Dr. Ana", "Cardiologista"], ["Pele", "Dermatologista"], ["Vida", "Clínica médica"], ["Sorriso", "Dentista"], ["Médico Veterinário Zé", "Veterinário"], ["Dr. Rui Cirurgião Dentista", "Dentista"], ["Padaria", "Padaria"], ["Corpo", "Fisioterapeuta"]]), ["Dr. Ana", "Pele", "Vida"]);
+});
+test("robô: cidade pequena gasta uma lista, não repete e avisa quando acaba", async () => {
+  let buscas = 0; const l = [...Array(12)].map((_, i) => medico(String(i + 1))), f = { buscar: async () => { buscas++; return l; }, lerSite: async () => SEMSITE };
+  let r = montarRobo(); const d1 = await trabalhar(r, ["1"], [], "2026-12-31", f);
+  assert.equal(d1.novas.length, 10); assert.equal(d1.consultas, 3); assert.ok(!d1.novas.some((x) => x.id === "1")); assert.ok(d1.novas.every((x) => x.motivos[0] === "Sem site" && x.google.nota !== null));
+  r = { ...r, alvos: d1.alvos, lista: d1.novas, vistos: d1.vistos, fones: d1.fones }; assert.equal(restantes(r.alvos[0], r, ["1"]), 1);
+  const d2 = await trabalhar(r, ["1"], [], "2027-01-01", f); assert.equal(d2.novas.length, 1); assert.equal(d2.consultas, 0); assert.equal(buscas, 1);
+  r = { ...r, alvos: d2.alvos, lista: [], vistos: [...r.vistos, ...d2.vistos], fones: [...r.fones, ...d2.fones] };
+  const d3 = await trabalhar(r, ["1"], [], "2027-01-02", f); assert.equal(d3.novas.length, 0); assert.equal(buscas, 1); assert.ok(d3.alvos[0].fim);
+});
+test("robô: passa para o próximo alvo, tira órgão público e telefone repetido", async () => {
+  const f = { buscar: async (q: string) => (q.startsWith("Médico") ? [medico("1"), medico("2", { nome: "UBS Centro", categoria: "Clínica médica", categorias: ["Clínica médica"] }), medico("3", { tel: medico("1").tel })] : [medico("9", { categoria: "Dentista", categorias: ["Dentista"] })]), lerSite: async () => SEMSITE };
+  const d = await trabalhar(montarRobo({ alvos: [novoAlvo("Médico", "Barra Velha, SC"), novoAlvo("Dentista", "Barra Velha, SC")] }), [], [], "d", f);
+  assert.deepEqual(d.novas.map((x) => x.id), ["1", "9"]); assert.equal(d.consultas, 6);
+  assert.deepEqual((await trabalhar(montarRobo(), [], [medico("1").tel], "d", f)).novas, []);
+});
+test("robô: lê o site e só traz quem tem algo para melhorar; erro do Serper não perde o que já achou", async () => {
+  const bons = [medico("1", { link: "https://bom.com.br" }), medico("2", { link: "https://ruim.com.br" }), medico("3", { avaliacoes: 0, nota: null, link: "https://bom.com.br" })];
+  const ler = async (u: string) => ({ estado: "lido" as const, url: u, nota: u.includes("ruim") ? 40 : 90, falhas: u.includes("ruim") ? ["Não há WhatsApp no site"] : [] });
+  const d = await trabalhar(montarRobo(), [], [], "d", { buscar: async () => bons, lerSite: ler });
+  assert.deepEqual(d.novas.map((x) => [x.id, ...x.motivos]), [["3", "Google fraco"], ["2", "Site fraco"]]); assert.equal(d.vistos.length, 3);
+  let n = 0; const e = await trabalhar(montarRobo(), [], [], "d", { buscar: async () => { if (n++) throw new Error("acabou"); return [...Array(20)].map((_, i) => medico(String(i + 1), i > 3 ? { link: "https://bom.com.br" } : {})); }, lerSite: ler });
+  assert.equal(e.novas.length, 4); assert.equal(e.erro, "acabou"); assert.equal(e.consultas, 3);
+});
+test("robô: ficha vira lead válido e a mensagem combina com o caso", () => {
+  const v = { ...novoAlvo("Médico", "Barra Velha, SC"), todos: [medico("1"), medico("2")] }, f = fazerFicha(medico("1", { nome: "x".repeat(300) }), v, SEMSITE, "2026-12-31")!;
+  assert.ok(leadValido(juntarLeads([], [paraLead(f)], "2026-12-31")[0])); assert.match(mensagem(f), /prévia de como o site/);
+  const g = fazerFicha(medico("1", { link: "https://a.com", nota: 3.5 }), v, { estado: "lido", url: "https://a.com", nota: 90, falhas: [] }, "d")!; assert.match(mensagem(g), /Montei uma análise/);
+  const t = trocarAlvos([{ ...v, fim: true }], [{ nicho: "médico", cidade: "barra velha, sc" }, { nicho: "Dentista", cidade: "Penha" }]); assert.equal(t[0].todos.length, 2); assert.equal(t.length, 2);
+});
+test("aviso: só aceita os serviços dos navegadores", () => {
+  const a = (endpoint: string) => assinaturaValida({ endpoint, keys: { p256dh: "a", auth: "b" } });
+  assert.ok(a("https://fcm.googleapis.com/fcm/send/x")); assert.ok(a("https://web.push.apple.com/x")); assert.ok(!a("https://169.254.169.254/")); assert.ok(!a("http://fcm.googleapis.com/x")); assert.ok(!a("https://fcm.googleapis.com.evil.com/x"));
 });

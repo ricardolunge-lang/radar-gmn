@@ -1,0 +1,3 @@
+// Recebe o aviso do robô e abre a lista do dia ao toque.
+self.addEventListener("push", (e) => { let d = {}; try { d = e.data.json(); } catch { /* aviso sem texto */ } e.waitUntil(self.registration.showNotification(d.titulo || "Robô de prospecção", { body: d.texto || "", icon: "/icone128.png", tag: "robo" })); });
+self.addEventListener("notificationclick", (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: "window" }).then((l) => { const j = l.find((c) => new URL(c.url).pathname === "/robo"); return j ? j.focus().then((c) => c.navigate("/robo")) : self.clients.openWindow("/robo"); })); });

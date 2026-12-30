@@ -25,6 +25,8 @@ Sem a chave, roda em demonstração com uma empresa fictícia. Testes: npm test
 - lib/prospectar.ts e app/api/prospectar → busca por cidade e nicho em dois modos (sem site próprio, Google Meu Negócio fraco); pesos em fraquezas(). Usa a chave do Google, só com a senha: de 1 a 7 chamadas Text Search Enterprise por busca, 1.000 grátis por mês
 - componentes/empresas.tsx e app/api/site → lista da Análise com a situação do Google e do site de cada empresa. A leitura do site é feita pelo servidor e não gasta consulta do Google nem do Serper; o resumo sai de resumir() em lib/site.ts. "Buscar mais" repete a busca num bairro
 - lib/previa.ts, componentes/previa.tsx e app/previa → prévia de site da empresa, aberta pelo botão Prévia do site. O ramo (título, serviços de exemplo, foto, letra e cor) sai de RAMOS, pelo nome, depois pela categoria e pelo nicho. Tudo viaja no link: não gasta consulta nem gravação. ?ajustar mostra a barra do Ricardo; o link do cliente vai sem ela. Fotos em public/previa, do banco da Magnific
+- lib/robo.ts (regras), lib/robodia.ts (rodada) e app/robo → robô de prospecção. O agendador do Vercel (vercel.json) chama /api/robo/dia às 8h de Brasília com a CRON_SECRET; no plano grátis pode sair até 9h. Gasta 3 consultas do Serper por lista, no máximo 9 por dia, e só busca quando acaba quem já foi achado. Os dados ficam em robo.json, no Blob privado. Só monta a lista: quem manda a mensagem é o Ricardo
+- lib/avisos.ts e public/aviso.js → notificação no aparelho quando a lista do dia sai; as chaves nascem sozinhas em avisos.json
 - lib/modelos.ts → textos prontos dos cartões
 - lib/precos.ts → sugestão de preço por porte e cidade; lib/proposta.ts e app/proposta → proposta (o documento abre em /proposta/ver)
 - lib/demanda.ts e app/demanda → buscas do nicho, com o arquivo do Planejador de palavras-chave
@@ -36,6 +38,6 @@ A análise é pública, sem senha (decisão do Ricardo). lib/limite.ts segura ab
 A Places API não entrega descrição, serviços, postagens, respostas e outros itens: são marcados à mão e ficam fora da nota até lá.
 
 ## Produção
-https://radar-gmn.vercel.app (variável GOOGLE_PLACES_API_KEY no Vercel)
+https://radar-gmn.vercel.app (variáveis GOOGLE_PLACES_API_KEY e CRON_SECRET no Vercel)
 
 Limite do Blob no plano grátis: 2.000 gravações por mês, e passar disso trava o espaço por 30 dias. Por isso os cliques param em 600 por mês (TETO) e o quadro espera 2,5 s antes de salvar.

@@ -1,0 +1,13 @@
+.robo { max-width: 980px; }
+.robo-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; } .robo-topo > div { flex: 1 1 420px; } .robo-topo h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.01em; } .robo-topo p { margin: 0; color: var(--muted); line-height: 1.5; } .robo-topo button { min-height: 46px; }
+.fichas { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .fichas > li { background: var(--panel); border-radius: 14px; padding: 20px; min-width: 0; }
+.ficha-nome h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; } .ficha-nome small { color: var(--muted); font-size: 13px; }
+.fichas dl { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px 12px; margin: 16px 0; font-size: 14px; } .fichas dt { color: var(--muted); } .fichas dd { margin: 0; } .fichas .motivo { color: #ffd27a; }
+.recado { display: flex; gap: 14px; align-items: flex-start; background: var(--panel-2); border-radius: 10px; padding: 14px; } .recado p { margin: 0; flex: 1; min-width: 0; line-height: 1.5; font-size: 15px; } .recado button { flex: none; }
+.robo .acoes { margin: 14px 0 0; } .robo .dica { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 10px 0 0; }
+.destino { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); } .destino button { min-height: 44px; }
+.ajustes { margin-top: 34px; } .ajustes h2 { font-size: 20px; margin: 0 0 8px; } .ajustes ul { list-style: none; margin: 0 0 16px; padding: 0; } .ajustes li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); } .ajustes li small { display: block; color: var(--muted); margin-top: 2px; }
+.ajustes form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: end; padding: 0; border: 0; background: none; } .ajustes form > div { min-width: 0; } .ajustes form button { height: 46px; }
+.opcoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 20px; } .opcoes button { min-height: 46px; }
+@media (max-width: 760px) { .ajustes form { grid-template-columns: 1fr; } .recado { flex-direction: column; } .robo-topo button { width: 100%; } }
+@media (max-width: 600px) { .fichas > li { padding: 16px; } .fichas .acoes { display: grid; grid-template-columns: 1fr 1fr; } .fichas .acoes > :first-child { grid-column: 1 / -1; } .fichas .acoes .btn { justify-content: center; text-align: center; padding: 0 8px; } .destino { display: grid; grid-template-columns: 1fr 1fr; } .destino button { padding: 0 8px; } }

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { doRamo, outrasBuscas, termoDoCliente } from "../lib/termos";
 import { lerAvaliacoes, lerLugares, paraAchado } from "../lib/serper";
 import { varrerExtensao } from "../lib/prospectar";
-import { ALBUM, completa, contatoDe, ESTILOS, montarPrevia, partirTitulo, previaValida, ramoDe } from "../lib/previa";
+import { ALBUM, completa, contatoDe, ESTILOS, montarPrevia, partirTitulo, previaValida, ramoDe, sortearPecas } from "../lib/previa";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { itensPerfil, notaArea, notaGeral, ehRede, prioridades } from "../lib/analise";
@@ -243,8 +243,11 @@ test("prévia do site: ramo, dados do link e contato", () => {
   assert.ok(!previaValida({ ...p, url: "javascript:alert(1)" })); assert.ok(!previaValida({ ...p, foto: "../x" })); assert.ok(!previaValida({ ...p, cor: "toString" }));
   // cada empresa tem um visual fixo, empresas do mesmo ramo variam e link antigo, sem estilo, ainda abre
   const de = (nome: string) => montarPrevia({ nome, tel: null, nota: null, avaliacoes: 0 }), nomes = Array.from({ length: 30 }, (_, i) => `Imobiliária ${i}`);
-  assert.deepEqual(de("Zonta Imóveis"), de("Zonta Imóveis")); assert.equal(new Set(nomes.map((n) => de(n).estilo)).size, 3); assert.ok(new Set(nomes.map((n) => { const x = de(n); return [x.estilo, x.cor, x.titulo, x.capa].join(); })).size >= 12);
-  const { estilo: _e, capa: _c, frase: _f, ...antigo } = p; assert.ok(previaValida({ ...antigo, letra: "elegante" })); assert.ok(completa(antigo).estilo in ESTILOS); assert.ok(!previaValida({ ...p, estilo: "x" })); assert.ok(!previaValida({ ...p, capa: 9 }));
+  assert.deepEqual(de("Zonta Imóveis"), de("Zonta Imóveis")); assert.ok(new Set(nomes.map((n) => { const x = de(n); return x.estilo === "livre" ? x.pecas!.join() : x.estilo; })).size >= 20);
+  // "Outro layout" traz outro site a cada toque, e as partes respeitam o que se sabe da empresa
+  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => sortearPecas(p, p.foto, i).join())).size >= 38); assert.ok(!previaValida({ ...p, pecas: ["toString", ...p.pecas!.slice(1)] })); assert.ok(!previaValida({ ...p, pecas: [] }));
+  for (let i = 0; i < 40; i++) { const [, , s, q, , f] = sortearPecas({ ...p, nota: 3, tel: "", servicos: Array(8).fill("Serviço") }, p.foto, i); assert.ok(!["cartoes", "trilho", "texto"].includes(s)); assert.notEqual(q, "numero"); assert.notEqual(f, "numero"); }
+  const { estilo: _e, capa: _c, frase: _f, pecas: _p, ...antigo } = p; assert.ok(previaValida({ ...antigo, letra: "elegante" })); assert.ok(completa(antigo).estilo in ESTILOS); assert.ok(!previaValida({ ...p, estilo: "x" })); assert.ok(!previaValida({ ...p, capa: 9 }));
   for (const f of Object.values(ALBUM).flat()) assert.ok(existsSync(`public/previa/${f}.webp`), f);
   assert.equal(contatoDe("(47) 99677-9943").href, "https://wa.me/5547996779943"); assert.equal(contatoDe("+55 47 99677-9943").tipo, "zap"); assert.equal(contatoDe("(47) 3457-1788").tipo, "fone"); assert.equal(contatoDe("").tipo, "");
 });
